@@ -1,0 +1,712 @@
+"""wskill 命令行入口。所有子命令都支持 --json，输出一行结构化结果；退出码 0 表示 ok。
+
+物料与安装（包模型，见 docs/harness-model.md）::
+
+    wskill check [路径...]                检查包、物料、偏好、经验卡片（error 拦，warning 只提示）
+    wskill list [--all] [--kind skill]    列出物料与选择状态
+    wskill search 词... [--tag 维=值]      搜物料（多词同时命中；同维任一、不同维都要满足）
+    wskill tags [维度] [值]                查标签词表
+    wskill apply [--if-changed|--check] [--target 目录]   按选择投影 .agents/skills 和 *.gen.md
+    wskill config get | set               看/改选择（set 从 stdin 读 {"harness": ...}，整体替换个人层）
+    wskill pref list | get 名 | set 名 值  偏好
+    wskill scene list | apply 标识 [--yes|--dry-run] | save 标识 --name 名 | delete 标识
+
+开发纪律::
+
+    wskill rules [--profile 文件|-]        按任务画像选出必须读的 Rule
+    wskill scan --staged|--worktree|--since REF|--all     敏感信息与大文件扫描
+    wskill gate [--base REF] [--all] [--only 名] [--dry-run]   按改动路径跑验证门禁
+    wskill init [目录] [--apply] [--no-hooks] [--claude]   给项目铺 Agent 工作台骨架
+    wskill install [--host claude,codex] [--bin] [--apply] [--uninstall]   把投影的 Skill 装到各宿主
+
+留痕::
+
+    wskill delivery list|create|update|show|close         交付记录
+    wskill flow start|status|advance 名字 [--workflow W]   阶段状态机
+    wskill decide 名字 < decision.json / wskill decisions 名字   决策账本
+    wskill lesson new|list                                 经验卡片
+    wskill fingerprint < plan.json / wskill redact < data  计划指纹、脱敏
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any, Sequence
+
+from wskill import (__version__, config, delivery, evidence, flow, gate, init, install, lessons, materials,
+                    projection, rules, scan)
+from wskill.common import Diagnostic, Report, emit, find_root, package_root, relpath
+
+ROOT_MARKERS = (".wskill", "packages", ".git")
+
+
+def _read_stdin_json(required: bool = False) -> dict[str, Any]:
+    raw = sys.stdin.read()
+    if not raw.strip():
+        if required:
+            raise SystemExit("stdin 需要一个 JSON 对象")
+        return {}
+    try:
+        data = json.loads(raw)
+    except ValueError as error:
+        raise SystemExit(f"stdin 不是合法 JSON：{error}")
+    if not isinstance(data, dict):
+        raise SystemExit("stdin 需要一个 JSON 对象")
+    return data
+
+
+def _root(args: argparse.Namespace, markers: Sequence[str] = ROOT_MARKERS) -> Path:
+    return find_root(args.root, markers) if getattr(args, "root", None) else find_root(markers=markers)
+
+
+def _library(args: argparse.Namespace) -> materials.Library:
+    return materials.load_library(_root(args))
+
+
+def _fail(command: str, code: str, message: str, as_json: bool, exit_code: int = 1) -> int:
+    emit({"ok": False, "command": command, "error": {"code": code, "message": message}}, as_json,
+         [f"{code}: {message}"])
+    return exit_code
+
+
+# ---------------------------------------------------------------- check / list / search / tags
+
+def cmd_check(args: argparse.Namespace) -> int:
+    library = _library(args)
+    report = Report("check")
+    diags = library.diagnostics
+    if args.paths:
+        wanted = [Path(p).resolve() for p in args.paths]
+        diags = [d for d in diags if any(str((library.root / d.path.split("#")[0]).resolve()).startswith(str(w))
+                                         for w in wanted)]
+    report.extend(diags)
+    _, config_diags = config.effective(library, personal={})
+    report.extend(d for d in config_diags if d.path == config.DEFAULT_FILE)
+    report.data["checked"] = len(library.materials)
+    report.data["packages"] = len(library.packages)
+    payload = report.to_dict()
+    lines = [item.render() for item in report.diagnostics]
+    lines.append(f"检查 {payload['packages']} 个包、{payload['checked']} 份物料："
+                 f"{payload['errors']} 个错误，{payload['warnings']} 个提示")
+    emit(payload, args.json, lines)
+    return 0 if report.ok else 1
+
+
+def cmd_list(args: argparse.Namespace) -> int:
+    library = _library(args)
+    rows, diags = config.effective(library)
+    lessons_rows = [m.to_dict() for m in library.materials if m.kind == "lesson"]
+    if not args.all:
+        rows = [r for r in rows if r["include"]]
+    if args.kind:
+        rows = [r for r in rows if r["kind"] == args.kind]
+    payload = {"ok": True, "command": "list", "scene": config.current_scene(library), "items": rows,
+               "lessons": len(lessons_rows), "diagnostics": [d.to_dict() for d in diags]}
+    mark = {"visible": "●", "searchable": "○", "hidden": "·"}
+    lines = [f"场景：{payload['scene']}"]
+    for row in rows:
+        state = mark.get(row["visibility"], "?") if row["include"] else "✗"
+        lines.append(f"{state} {row['kind']:<9} {row['package']}/{row['key']:<28} {row['description'][:50]}")
+    lines.append("● visible  ○ searchable  · hidden  ✗ 未选中" + ("" if args.all else "（加 --all 看未选中的）"))
+    lines += [d.render() for d in diags]
+    emit(payload, args.json, lines)
+    return 0
+
+
+def _tag_filters(values: list[str] | None) -> dict[str, list[str]]:
+    filters: dict[str, list[str]] = {}
+    for item in values or []:
+        dim, _, value = item.partition("=")
+        if not dim or not value:
+            raise SystemExit(f"--tag 要写成 维度=值：{item}")
+        filters.setdefault(dim, []).append(value)
+    return filters
+
+
+def cmd_search(args: argparse.Namespace) -> int:
+    library = _library(args)
+    rows, _ = config.effective(library)
+    included = {(r["kind"], r["package"], r["key"]) for r in rows if r["include"]}
+    pool = [m for m in library.materials
+            if m.kind == "lesson" or args.ignore_include or (m.kind, m.package, m.key) in included]
+    hits = materials.search(pool, args.words, _tag_filters(args.tag))
+    payload = {"ok": True, "command": "search", "items": [m.to_dict() for m in hits]}
+    lines = [f"{m.kind:<9} {(m.package or '-') + '/' + m.key:<36} {m.path}" for m in hits]
+    if not lines:
+        lines = [f"没找到：{' '.join(args.words) or args.tag}" +
+                 ("" if args.ignore_include else "；要扩大到未选中的物料加 --ignore-include")]
+    emit(payload, args.json, lines)
+    return 0
+
+
+def cmd_tags(args: argparse.Namespace) -> int:
+    root = _root(args)
+    path = root / "spec" / "tags.json"
+    if not path.is_file():
+        return _fail("tags", "TAGS_MISSING", "没有 spec/tags.json", args.json)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    dims = data["dimensions"]
+    if args.dimension and args.dimension not in dims:
+        return _fail("tags", "TAG_UNKNOWN", f"没有维度 {args.dimension}；可选：{', '.join(dims)}", args.json)
+    if args.value:
+        spec = dims[args.dimension]["values"].get(args.value)
+        if spec is None:
+            return _fail("tags", "TAG_UNKNOWN", f"{args.dimension} 没有值 {args.value}", args.json)
+        emit({"ok": True, "command": "tags", "dimension": args.dimension, "value": args.value, **spec}, args.json,
+             [f"{args.dimension}={args.value}：{spec['title']}", f"  什么时候打：{spec['when']}"])
+        return 0
+    if args.dimension:
+        values = dims[args.dimension]["values"]
+        emit({"ok": True, "command": "tags", "dimension": args.dimension, "values": values}, args.json,
+             [f"{args.dimension}（{dims[args.dimension]['title']}）"] +
+             [f"  {k:<14} {v['title']}" for k, v in values.items()])
+        return 0
+    emit({"ok": True, "command": "tags", "rules": data.get("rules"),
+          "dimensions": {k: v["title"] for k, v in dims.items()}}, args.json,
+         [f"{k:<10} {v['title']}（{len(v['values'])} 个值）" for k, v in dims.items()] +
+         ["", *[f"- {v}" for v in (data.get("rules") or {}).values()]])
+    return 0
+
+
+# ---------------------------------------------------------------- apply / config / pref / scene
+
+def _apply(library: materials.Library, target: Path, mode: str) -> dict[str, Any]:
+    rows, diags = config.effective(library)
+    try:
+        personal = config.read_personal()
+        default = config.read_default(library.root)
+    except config.ConfigError as error:
+        return {"ok": False, "command": "apply", "error": {"code": error.code, "message": str(error)}}
+    zero = personal.get("scene") == "zero"
+    stamp = projection.fingerprint(library.root, rows, zero,
+                                   [default.get("harness"), personal.get("harness"), str(library.root)])
+    previous = projection.read_fingerprint(target)
+    if mode in ("check", "if-changed"):
+        state = "synced" if previous.get("fingerprint") == stamp and not previous.get("failed") else "pending"
+        if mode == "check" or state == "synced":
+            return {"ok": True, "command": "apply", "state": state, "checkedAt": previous.get("at"),
+                    "diagnostics": [d.to_dict() for d in diags]}
+    changes, project_diags = projection.project(library.root, target, rows, zero)
+    diags = diags + project_diags
+    failed = any(d.level == "error" for d in diags)
+    from datetime import datetime, timezone
+    projection.write_fingerprint(target, {
+        "fingerprint": previous.get("fingerprint") if failed else stamp,
+        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "failed": [d.to_dict() for d in diags if d.level == "error"] or None,
+    })
+    return {"ok": not failed, "command": "apply", "state": "failed" if failed else "synced", "zero": zero,
+            "target": str(target), "projection": changes, "diagnostics": [d.to_dict() for d in diags]}
+
+
+def cmd_apply(args: argparse.Namespace) -> int:
+    library = _library(args)
+    target = Path(args.target).resolve() if args.target else library.root
+    mode = "check" if args.check else ("if-changed" if args.if_changed else "always")
+    result = _apply(library, target, mode)
+    lines = [f"投影：{result.get('state', 'error')}"]
+    for key in ("created", "updated", "removed"):
+        items = (result.get("projection") or {}).get(key) or []
+        if items:
+            lines.append(f"  {key}: {', '.join(items)}")
+    lines += [f"  [{d['level']}] {d['path']} {d['code']}: {d['message']}" for d in result.get("diagnostics", [])]
+    if result.get("error"):
+        lines.append(f"{result['error']['code']}: {result['error']['message']}")
+    emit(result, args.json, lines)
+    return 0 if result["ok"] else 1
+
+
+def cmd_config(args: argparse.Namespace) -> int:
+    library = _library(args)
+    if args.action == "get":
+        try:
+            personal = config.read_personal()
+            default = config.read_default(library.root)
+        except config.ConfigError as error:
+            return _fail("config get", error.code, str(error), args.json)
+        payload = {"ok": True, "command": "config get", "default": default, "personal": personal,
+                   "personalPath": str(config.personal_path()), "scene": config.current_scene(library, personal)}
+        emit(payload, args.json, [json.dumps(payload, ensure_ascii=False, indent=2)])
+        return 0
+    data = _read_stdin_json(required=True)
+    if "preferences" in data or set(data) - {"harness"}:
+        return _fail("config set", "BAD_INPUT", "只接受 {\"harness\": ...}；偏好用 wskill pref set", args.json, 2)
+    diags = config.validate_harness(data.get("harness"), "stdin")
+    if diags:
+        return _fail("config set", "INVALID_SELECTION", "; ".join(d.message for d in diags), args.json)
+    personal = config.read_personal()
+    personal.setdefault("version", 1)
+    personal["harness"] = data["harness"]
+    config.write_personal(personal)
+    result = _apply(library, library.root, "always")
+    result.update(command="config set", saved=True)
+    emit(result, args.json, [f"已保存个人选择；投影：{result.get('state')}"])
+    return 0 if result["ok"] else 1
+
+
+def cmd_pref(args: argparse.Namespace) -> int:
+    library = _library(args)
+    try:
+        if args.action == "list":
+            items = config.pref_list(library)
+            emit({"ok": True, "command": "pref list", "items": items}, args.json,
+                 [f"{i['name']:<36} = {i['value']!s:<10} ({i['source']}) {i['description']}" for i in items]
+                 or ["没有声明任何偏好"])
+        elif args.action == "get":
+            value = config.pref_get(library, args.name)
+            emit({"ok": True, "command": "pref get", "name": args.name, "value": value}, args.json, [str(value)])
+        else:
+            value = config.pref_set(library, args.name, args.value)
+            emit({"ok": True, "command": "pref set", "name": args.name, "value": value}, args.json,
+                 [f"{args.name} = {value}"])
+    except config.ConfigError as error:
+        return _fail(f"pref {args.action}", error.code, str(error), args.json)
+    return 0
+
+
+def cmd_scene(args: argparse.Namespace) -> int:
+    library = _library(args)
+    try:
+        personal = config.read_personal()
+        if args.action == "list":
+            current = config.current_scene(library, personal)
+            scenes = [{"key": k, "name": v, "builtin": True} for k, v in config.BUILTIN_SCENES.items()]
+            scenes += [{"key": k, "name": v["name"], "builtin": False} for k, v in (personal.get("scenes") or {}).items()]
+            emit({"ok": True, "command": "scene list", "current": current, "scenes": scenes}, args.json,
+                 [f"{'*' if s['key'] == current else ' '} {s['key']:<12} {s['name']}" for s in scenes] +
+                 ([] if current != "custom" else ["（当前选择没存成场景：custom；切换前先 scene save）"]))
+        elif args.action == "apply":
+            target = config.scene_target(library, args.key, personal)
+            changes = config.scene_diff(library, personal, target)
+            unsaved = config.current_scene(library, personal) == "custom" and args.key != "zero"
+            if args.dry_run or not args.yes:
+                lines = [f"切到 {args.key} 会改变 {len(changes)} 项："] + \
+                        [f"  {c['package'] or ''}/{c['key']} {c['from']} → {c['to']}" for c in changes]
+                if unsaved:
+                    lines.append("注意：当前选择没存成场景，切走会丢；先 wskill scene save <标识> --name <名>")
+                lines.append("确认后加 --yes 执行")
+                emit({"ok": not (not args.dry_run and not args.yes), "command": "scene apply", "key": args.key,
+                      "changes": changes, "unsavedSelection": unsaved,
+                      **({} if args.dry_run else {"error": {"code": "SCENE_CONFIRM_REQUIRED",
+                                                            "message": "确认后加 --yes"}})}, args.json, lines)
+                return 0 if args.dry_run else 1
+            config.write_personal(target)
+            result = _apply(library, library.root, "always")
+            emit({**result, "command": "scene apply", "key": args.key, "changes": changes}, args.json,
+                 [f"已切到 {args.key}（{len(changes)} 项变化）；投影：{result.get('state')}"])
+            return 0 if result["ok"] else 1
+        elif args.action == "save":
+            scene = config.scene_save(library, args.key, args.name or args.key, args.force)
+            emit({"ok": True, "command": "scene save", "key": args.key, "scene": scene}, args.json,
+                 [f"已保存场景 {args.key}"])
+        else:
+            config.scene_delete(args.key)
+            emit({"ok": True, "command": "scene delete", "key": args.key}, args.json, [f"已删除场景 {args.key}"])
+    except config.ConfigError as error:
+        return _fail(f"scene {args.action}", error.code, str(error), args.json)
+    return 0
+
+
+# ---------------------------------------------------------------- rules
+
+def cmd_rules(args: argparse.Namespace) -> int:
+    library = _library(args)
+    if args.profile == "-":
+        profile = _read_stdin_json(required=True)
+    elif args.profile:
+        profile = json.loads(Path(args.profile).read_text(encoding="utf-8"))
+    else:
+        profile = {}
+    rows, _ = config.effective(library)
+    pool = {(r["package"], r["key"]) for r in rows if r["include"] or args.ignore_include}
+    candidates = [m for m in library.materials if m.kind == "rule" and m.valid and (m.package, m.key) in pool]
+    result = rules.select(candidates, profile)
+    payload = {"ok": True, "command": "rules", "profile": profile, **result}
+    lines = ["必须读（打开原文并遵守）："] + \
+            [f"  [{r['level']}] {r['id']:<28} {r['path']}  ← {r['reason']}" for r in result["required"]]
+    if result["unresolved"]:
+        lines.append("待定（画像缺维度，补全后重跑；不确定时按需要读处理）：")
+        lines += [f"  {u['id']:<28} {u['reason']}" for u in result["unresolved"]]
+    if result["verification"]:
+        lines.append("verify 阶段要逐项给证据：" + "、".join(result["verification"]))
+    emit(payload, args.json, lines)
+    return 0
+
+
+# ---------------------------------------------------------------- scan / gate
+
+def cmd_scan(args: argparse.Namespace) -> int:
+    root = _root(args, (".git",))
+    if args.worktree:
+        mode, ref = "worktree", None
+    elif args.since is not None:
+        mode, ref = "since", args.since
+    elif args.all:
+        mode, ref = "all", None
+    else:
+        mode, ref = "staged", None
+    report = Report("scan", data={"mode": mode, "ref": ref})
+    if mode == "since" and not ref:
+        report.data["skipped"] = "没有 base ref，跳过"
+        emit(report.to_dict(), args.json, ["跳过：没有 base ref"])
+        return 0
+    denylist = scan.load_denylist(root, args.deny or [])
+    cfg = {}
+    cfg_path = root / ".wskill" / "config.json"
+    if cfg_path.is_file():
+        try:
+            cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+        except ValueError:
+            cfg = {}
+    exclude = list(cfg.get("scan", {}).get("exclude", [])) + list(args.exclude or [])
+    try:
+        diags, count = scan.scan(scan.added_lines(root, mode, ref), denylist, exclude)
+        if not args.no_size:
+            diags += scan.large_files(root, mode, ref)
+    except (RuntimeError, ValueError) as error:
+        report.extend([Diagnostic("scan", "SCAN_FAILED", str(error))])
+        emit(report.to_dict(), args.json, [str(error)])
+        return 2
+    report.extend(diags)
+    report.data.update({"lines": count, "denylist_size": len(denylist)})
+    lines = [item.render() for item in diags]
+    lines.append(f"扫描 {count} 行（模式 {mode}），命中 {len(diags)} 处" +
+                 ("；确需保留的行在行尾加注释 wskill-scan: ignore" if diags else ""))
+    emit(report.to_dict(), args.json, lines)
+    return 0 if report.ok else 1
+
+
+def cmd_gate(args: argparse.Namespace) -> int:
+    root = _root(args, (".wskill", ".git"))
+    report = gate.run(root, base=args.base, force_all=args.all, only=args.only, dry_run=args.dry_run,
+                      config_path=args.config)
+    emit(report, args.json, gate.render(report))
+    return 0 if report["ok"] else 1
+
+
+# ---------------------------------------------------------------- init / install
+
+def cmd_init(args: argparse.Namespace) -> int:
+    target = Path(args.directory or ".").resolve()
+    if not target.is_dir():
+        return _fail("init", "NOT_FOUND", f"目录不存在：{target}", args.json, 2)
+    plan, contents = init.build_plan(target, hooks=not args.no_hooks, claude=args.claude)
+    if args.apply:
+        init.apply(plan, contents)
+    payload = {"ok": True, "command": "init", "applied": args.apply, **plan.to_dict()}
+    lines = [f"目标：{plan.root}", f"技术栈：{'、'.join(plan.stacks) or '未识别'}"]
+    lines += [f"- {item['action']:<10} {item['path']}  {item['note']}" for item in plan.actions]
+    lines += [f"FINDING：{item}" for item in plan.findings]
+    lines.append("已写入。" if args.apply else "以上是计划，加 --apply 执行（只新增，不覆盖已有文件）。")
+    emit(payload, args.json, lines)
+    return 0
+
+
+def cmd_install(args: argparse.Namespace) -> int:
+    hosts = [item.strip() for item in args.host.split(",") if item.strip()]
+    unknown = [item for item in hosts if item not in install.HOSTS]
+    if unknown:
+        return _fail("install", "UNKNOWN_HOST", f"未知宿主：{'、'.join(unknown)}；可选 {'、'.join(install.HOSTS)}",
+                     args.json, 2)
+    root = package_root()
+    if not args.uninstall and not install.projected(root):
+        return _fail("install", "NOT_PROJECTED", "还没有投影出 Skill；先在本仓库运行 wskill apply", args.json)
+    actions = install.plan(hosts, args.only, args.uninstall, args.bin, root)
+    if args.apply:
+        actions = install.apply(actions)
+    conflicts = [item for item in actions if item.get("action") == "conflict"]
+    failed = [item for item in actions if item.get("result") == "failed"]
+    payload = {"ok": not failed, "command": "install", "applied": args.apply, "actions": actions,
+               "conflicts": len(conflicts)}
+    lines = [f"- {item.get('result', item['action']):<9} {item['host']:<9} {item['skill']:<20} → {item['target']}"
+             + (f"  （{item['note']}）" if item.get("note") else "") for item in actions]
+    if not args.apply:
+        lines.append("以上是计划，加 --apply 执行；只建软链，已有同名的一律跳过。")
+    emit(payload, args.json, lines)
+    return 0 if not failed else 1
+
+
+# ---------------------------------------------------------------- delivery / flow / decide / lesson
+
+def _delivery_root(args: argparse.Namespace) -> Path:
+    return _root(args, (".wskill", ".git"))
+
+
+def cmd_delivery(args: argparse.Namespace) -> int:
+    root = _delivery_root(args)
+    try:
+        if args.action == "list":
+            items = delivery.list_all(root, args.status, args.words)
+            payload = {"ok": True, "command": "delivery list", "items": items}
+            lines = [f"{item['status']:<12} {item['name']:<40} {item.get('title', '')}" for item in items] or ["没有记录"]
+        elif args.action == "show":
+            manifest = delivery.load(root, args.name)
+            payload = {"ok": True, "command": "delivery show", "manifest": manifest}
+            lines = [json.dumps(manifest, ensure_ascii=False, indent=2)]
+        elif args.action == "create":
+            data = _read_stdin_json() if not args.title else {}
+            if args.title:
+                data["title"] = args.title
+            if args.kind:
+                data["kind"] = args.kind
+            manifest = delivery.create(root, args.name, data)
+            payload = {"ok": True, "command": "delivery create", "manifest": manifest}
+            lines = [f"已建：{manifest['name']}（{relpath(delivery.manifest_path(root, manifest['name']), root)}）"]
+        elif args.action == "update":
+            manifest = delivery.update(root, args.name, _read_stdin_json(required=True))
+            payload = {"ok": True, "command": "delivery update", "manifest": manifest}
+            lines = [f"已更新：{manifest['name']}"]
+        else:
+            manifest = delivery.close(root, args.name)
+            payload = {"ok": True, "command": "delivery close", "manifest": manifest}
+            lines = [f"已收口：{manifest['name']}"]
+    except delivery.DeliveryError as error:
+        return _fail(f"delivery {args.action}", error.code, str(error), args.json)
+    emit(payload, args.json, lines)
+    return 0
+
+
+def cmd_flow(args: argparse.Namespace) -> int:
+    root = _delivery_root(args)
+    try:
+        if args.action == "start":
+            if not args.workflow:
+                return _fail("flow start", "BAD_INPUT", "要 --workflow（feature/bugfix/refactor/research/incident）",
+                             args.json, 2)
+            result = flow.start(root, args.name, args.workflow)
+            lines = [f"已绑定 {args.workflow}：{' → '.join(result['state']['stages'])}", f"先写：{result['file']}"]
+        elif args.action == "status":
+            result = flow.status(root, args.name)
+            lines = [f"{result['workflow']}：已完成 {result['completed'] or '无'}；当前 {result['current']}；"
+                     f"下一步 {result['next']}", f"阶段文件：{result['file']}（{'已填' if result['filled'] else '未填完'}）"]
+        else:
+            result = flow.advance(root, args.name)
+            lines = [f"已推进；现在是 {result['state']['current'] or '全部完成'}"] + \
+                    ([f"写：{result['file']}"] if result["file"] else ["可以 wskill delivery close 收口了（先问用户）"])
+    except delivery.DeliveryError as error:
+        return _fail(f"flow {args.action}", error.code, str(error), args.json)
+    emit({"ok": True, "command": f"flow {args.action}", **result}, args.json, lines)
+    return 0
+
+
+def cmd_decide(args: argparse.Namespace) -> int:
+    root = _delivery_root(args)
+    try:
+        record = flow.decide(root, args.name, _read_stdin_json(required=True))
+    except delivery.DeliveryError as error:
+        return _fail("decide", error.code, str(error), args.json)
+    emit({"ok": True, "command": "decide", "decision": record}, args.json,
+         [f"已记录 {record['id']}：{record['type']} {record['action']} — {record['subject']}"])
+    return 0
+
+
+def cmd_decisions(args: argparse.Namespace) -> int:
+    root = _delivery_root(args)
+    try:
+        items = flow.decisions(root, args.name)
+    except delivery.DeliveryError as error:
+        return _fail("decisions", error.code, str(error), args.json)
+    emit({"ok": True, "command": "decisions", "items": items}, args.json,
+         [f"{'  ' if d['active'] else '× '}{d['id']} {d['type']:<14} {d['action']:<8} {d['subject']} — {d['reason']}"
+          + (f"（取代 {d['supersedes']}）" if d.get("supersedes") else "") for d in items] or ["没有决策记录"])
+    return 0
+
+
+def cmd_lesson(args: argparse.Namespace) -> int:
+    root = _root(args) if args.root else package_root()
+    folder = root / "notes" / "lessons"
+    if args.action == "new":
+        tags = [item.strip() for item in (args.tags or "").split(",") if item.strip()]
+        try:
+            path = lessons.create(folder, args.title, args.kind, tags, args.source or "", args.slug)
+        except ValueError as error:
+            return _fail("lesson new", "BAD_INPUT", str(error), args.json, 2)
+        emit({"ok": True, "command": "lesson new", "path": str(path)}, args.json, [f"已建：{path}"])
+        return 0
+    library = materials.load_library(root)
+    items = [m for m in library.materials if m.kind == "lesson"]
+    if args.words:
+        items = materials.search(items, args.words)
+    if args.kind:
+        items = [m for m in items if m.meta.get("kind") == args.kind]
+    emit({"ok": True, "command": "lesson list", "items": [m.to_dict() for m in items]}, args.json,
+         [f"{m.key:<6} [{m.meta.get('kind', '?'):<8}] {m.description}  {m.path}" for m in items]
+         or ["没有匹配的经验卡片"])
+    return 0
+
+
+def cmd_fingerprint(args: argparse.Namespace) -> int:
+    print(evidence.plan_fingerprint(_read_stdin_json(required=True)))
+    return 0
+
+
+def cmd_redact(args: argparse.Namespace) -> int:
+    raw = sys.stdin.read()
+    try:
+        print(json.dumps(evidence.redact(json.loads(raw)), ensure_ascii=False, indent=2))
+    except ValueError:
+        print(evidence.redact(raw), end="")
+    return 0
+
+
+# ---------------------------------------------------------------- parser
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="wskill", description="wentao-skill：AI 编程工程纪律工具箱")
+    parser.add_argument("--version", action="version", version=f"wskill {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    def add(name: str, help_text: str) -> argparse.ArgumentParser:
+        child = sub.add_parser(name, help=help_text)
+        child.add_argument("--json", action="store_true", help="输出一行 JSON")
+        child.add_argument("--root", help="从这个目录往上找仓库根（默认当前目录）")
+        return child
+
+    p = add("check", "检查包、物料、偏好与经验卡片")
+    p.add_argument("paths", nargs="*")
+    p.set_defaults(func=cmd_check)
+
+    p = add("list", "列出物料与选择状态")
+    p.add_argument("--all", action="store_true", help="包括未选中的")
+    p.add_argument("--kind", choices=("skill", "rule", "doc", "agents-md"))
+    p.set_defaults(func=cmd_list)
+
+    p = add("search", "搜索物料")
+    p.add_argument("words", nargs="*")
+    p.add_argument("--tag", action="append", help="维度=值，可重复")
+    p.add_argument("--ignore-include", action="store_true", help="也搜未选中的物料")
+    p.set_defaults(func=cmd_search)
+
+    p = add("tags", "查标签词表")
+    p.add_argument("dimension", nargs="?")
+    p.add_argument("value", nargs="?")
+    p.set_defaults(func=cmd_tags)
+
+    p = add("apply", "按选择投影 Skill 与索引")
+    group = p.add_mutually_exclusive_group()
+    group.add_argument("--if-changed", action="store_true", help="输入没变就不投影")
+    group.add_argument("--check", action="store_true", help="只看是否最新，不投影")
+    p.add_argument("--target", help="投影到哪个目录（默认物料仓本身）")
+    p.set_defaults(func=cmd_apply)
+
+    p = add("config", "看或改选择")
+    p.add_argument("action", choices=("get", "set"))
+    p.set_defaults(func=cmd_config)
+
+    p = add("pref", "偏好")
+    p.add_argument("action", choices=("list", "get", "set"))
+    p.add_argument("name", nargs="?")
+    p.add_argument("value", nargs="?")
+    p.set_defaults(func=cmd_pref)
+
+    p = add("scene", "场景")
+    p.add_argument("action", choices=("list", "apply", "save", "delete"))
+    p.add_argument("key", nargs="?")
+    p.add_argument("--name")
+    p.add_argument("--yes", action="store_true")
+    p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--force", action="store_true")
+    p.set_defaults(func=cmd_scene)
+
+    p = add("rules", "按任务画像选出必须读的 Rule")
+    p.add_argument("--profile", help="画像 JSON 文件；- 表示从 stdin 读")
+    p.add_argument("--ignore-include", action="store_true", help="也从未选中的 Rule 里选")
+    p.set_defaults(func=cmd_rules)
+
+    p = add("scan", "扫描敏感信息与大文件")
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--staged", action="store_true", help="暂存区（默认）")
+    g.add_argument("--worktree", action="store_true", help="全部未提交改动 + 未跟踪文件")
+    g.add_argument("--since", metavar="REF", help="REF...HEAD 新增的行和提交")
+    g.add_argument("--all", action="store_true", help="所有被跟踪文件")
+    p.add_argument("--deny", action="append", help="额外敏感词，可重复")
+    p.add_argument("--exclude", action="append", help="排除的路径通配，可重复")
+    p.add_argument("--no-size", action="store_true", help="不查大文件")
+    p.set_defaults(func=cmd_scan)
+
+    p = add("gate", "按改动路径跑验证门禁")
+    p.add_argument("--base", help="比较的 base ref（默认上游分支或 origin/HEAD）")
+    p.add_argument("--all", action="store_true", help="不管改动，全跑")
+    p.add_argument("--only", action="append", help="只跑指定名字的检查，可重复")
+    p.add_argument("--dry-run", action="store_true", help="只列出会跑什么")
+    p.add_argument("--config", help="门禁配置路径（默认 .wskill/gate.json）")
+    p.set_defaults(func=cmd_gate)
+
+    p = add("init", "给项目铺 Agent 工作台骨架")
+    p.add_argument("directory", nargs="?")
+    p.add_argument("--apply", action="store_true", help="真正写入（默认只列计划）")
+    p.add_argument("--no-hooks", action="store_true", help="不装提交前扫描 hook")
+    p.add_argument("--claude", action="store_true", help="同时生成只含 @AGENTS.md 的 CLAUDE.md")
+    p.set_defaults(func=cmd_init)
+
+    p = add("install", "把投影出的 Skill 软链到各 Agent 宿主")
+    p.add_argument("--host", default="claude,codex,agents", help=f"逗号分隔，可选：{','.join(install.HOSTS)}")
+    p.add_argument("--only", action="append", help="只装指定 Skill，可重复")
+    p.add_argument("--apply", action="store_true", help="真正执行（默认只列计划）")
+    p.add_argument("--uninstall", action="store_true", help="删除指向本仓的软链")
+    p.add_argument("--bin", action="store_true", help="同时把 wskill 命令链到 ~/.local/bin")
+    p.set_defaults(func=cmd_install)
+
+    p = add("delivery", "交付记录")
+    p.add_argument("action", choices=("list", "show", "create", "update", "close"))
+    p.add_argument("name", nargs="?", help="create 时写 slug；其余写完整名字")
+    p.add_argument("words", nargs="*", help="list 的关键词")
+    p.add_argument("--status", choices=delivery.STATUSES)
+    p.add_argument("--title")
+    p.add_argument("--kind", choices=delivery.KINDS)
+    p.set_defaults(func=cmd_delivery)
+
+    p = add("flow", "交付的阶段状态机")
+    p.add_argument("action", choices=("start", "status", "advance"))
+    p.add_argument("name")
+    p.add_argument("--workflow")
+    p.set_defaults(func=cmd_flow)
+
+    p = add("decide", "往交付的决策账本追加一条（stdin JSON）")
+    p.add_argument("name")
+    p.set_defaults(func=cmd_decide)
+
+    p = add("decisions", "列出交付的决策账本")
+    p.add_argument("name")
+    p.set_defaults(func=cmd_decisions)
+
+    p = add("lesson", "经验卡片")
+    p.add_argument("action", choices=("new", "list"))
+    p.add_argument("words", nargs="*", help="list 的关键词")
+    p.add_argument("--title")
+    p.add_argument("--kind", choices=materials.LESSON_KINDS)
+    p.add_argument("--tags", help="逗号分隔")
+    p.add_argument("--source", help="出处（脱敏）")
+    p.add_argument("--slug", help="文件名里的英文短名")
+    p.set_defaults(func=cmd_lesson)
+
+    p = add("fingerprint", "计算 stdin 里计划 JSON 的指纹")
+    p.set_defaults(func=cmd_fingerprint)
+
+    p = add("redact", "脱敏 stdin 里的 JSON 或文本")
+    p.set_defaults(func=cmd_redact)
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command == "delivery":
+        if args.action != "list" and not args.name:
+            parser.error(f"delivery {args.action} 需要名字")
+        if args.action == "list" and args.name:
+            args.words = [args.name, *args.words]
+    if args.command == "lesson" and args.action == "new" and (not args.title or not args.kind):
+        parser.error("lesson new 需要 --title 和 --kind")
+    if args.command == "pref" and args.action in ("get", "set") and not args.name:
+        parser.error(f"pref {args.action} 需要偏好全名（包/偏好名）")
+    if args.command == "pref" and args.action == "set" and args.value is None:
+        parser.error("pref set 需要值")
+    if args.command == "scene" and args.action != "list" and not args.key:
+        parser.error(f"scene {args.action} 需要场景标识")
+    if args.command == "tags" and args.value and not args.dimension:
+        parser.error("tags 先写维度再写值")
+    return args.func(args)

@@ -1,0 +1,5 @@
+{
+  "name": "Harness 开发",
+  "description": "给 Agent 写物料和搭工作台：编写 Skill、Rule、Doc、包说明，给项目生成 AGENTS.md 与门禁，记录设计决策（Agent Note）。写物料或接入新项目时装。",
+  "maintainers": []
+}

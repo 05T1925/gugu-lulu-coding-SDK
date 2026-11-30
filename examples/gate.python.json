@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "checks": [
+    {"name": "Ruff", "kind": "static", "command": "ruff check .", "paths": ["*.py", "pyproject.toml"]},
+    {"name": "类型检查", "kind": "static", "command": "mypy src", "paths": ["src/**", "pyproject.toml"]},
+    {"name": "单元测试", "kind": "unit", "command": "pytest -q -m 'not integration'",
+     "paths": ["src/**", "tests/**", "pyproject.toml"]},
+    {"name": "集成测试", "kind": "e2e", "command": "pytest -q -m integration",
+     "paths": ["src/app/api/**", "src/app/db/**"], "skip_if_failed": true, "timeout": 1800},
+    {"name": "Prompt 哈希锁", "kind": "metric",
+     "command": "python3 -c \"import hashlib,sys; h=hashlib.sha256(open('prompts/system.md','rb').read()).hexdigest(); sys.exit(0 if h==open('prompts/system.sha256').read().strip() else 1)\"",
+     "paths": ["prompts/**"]},
+    {"name": "敏感信息扫描", "kind": "metric", "command": "wskill scan --since {base}", "needs_base": true}
+  ],
+  "unchecked": [
+    {"paths": ["*.md", "docs/**", "notebooks/**"], "why": "文档和探索性笔记"}
+  ]
+}

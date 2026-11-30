@@ -1,0 +1,223 @@
+"""扫描新增文本行里不该进 Git 的东西：本机绝对路径、固定格式的密钥、自定义敏感词。
+
+四种取行方式：
+- ``staged``：暂存区相对 HEAD 新增的行（pre-commit 用）
+- ``worktree``：未提交改动（暂存 + 未暂存）新增的行，加上未跟踪文件的全部行（交付前自查用）
+- ``since``：``<ref>...HEAD`` 新增的行（提 MR / push 前用）
+- ``all``：所有被 Git 跟踪的文件的全部行（第一次接入时用）
+
+命中只报文件、行号、类型和长度，**不打印命中的原文**，免得报告本身再泄露一次。
+某一行确实需要保留时，在行尾加注释 ``wskill-scan: ignore``。
+
+自定义敏感词（项目代号、私有系统名、真实姓名等）放在 ``.wskill/denylist.local.txt``，
+一行一个，不区分大小写，``#`` 开头是注释。这个文件应被 .gitignore 忽略。
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import re
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Iterable, Iterator
+
+from wskill.common import Diagnostic, run_git
+
+IGNORE_MARK = "wskill-scan: ignore"
+PLACEHOLDER_USERS = {
+    "test", "tests", "example", "examples", "user", "username", "runner", "me", "you",
+    "xxx", "foo", "bar", "shared", "someone", "yourname", "name", "admin", "root", "ubuntu",
+}
+
+_HOME_RE = re.compile(r"(?:/Users/|/home/|[A-Za-z]:\\\\?Users\\\\?)([A-Za-z0-9._-]+)")
+
+SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("private-key", re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY-----")),
+    ("aws-access-key", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
+    ("github-token", re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,}\b|\bgithub_pat_[A-Za-z0-9_]{40,}\b")),
+    ("gitlab-token", re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}\b")),
+    ("openai-key", re.compile(r"\bsk-(?:proj-|ant-)?[A-Za-z0-9_-]{32,}\b")),
+    ("slack-token", re.compile(r"\bxox[abposr]-[A-Za-z0-9-]{10,}\b")),
+    ("google-api-key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
+    ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b")),
+    ("assigned-secret", re.compile(
+        r"(?i)\b(?:api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|password|passwd)"
+        r"\s*[:=]\s*['\"]([^'\"\s]{12,})['\"]")),
+)
+
+BINARY_SUFFIXES = {
+    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".pdf", ".zip", ".gz", ".tgz", ".jar",
+    ".class", ".so", ".dylib", ".dll", ".exe", ".bin", ".mp3", ".mp4", ".mov", ".woff", ".woff2",
+    ".ttf", ".otf", ".xlsx", ".docx", ".pptx", ".pyc", ".sqlite", ".db",
+}
+
+
+@dataclass
+class AddedLine:
+    path: str
+    line: int
+    text: str
+
+
+def load_denylist(root: Path, extra: Iterable[str] = ()) -> list[str]:
+    words = [word.strip() for word in extra if word.strip()]
+    path = root / ".wskill" / "denylist.local.txt"
+    if path.is_file():
+        for raw in path.read_text(encoding="utf-8").splitlines():
+            word = raw.strip()
+            if word and not word.startswith("#"):
+                words.append(word)
+    seen: set[str] = set()
+    unique = []
+    for word in words:
+        lowered = word.lower()
+        if lowered not in seen:
+            seen.add(lowered)
+            unique.append(word)
+    return unique
+
+
+def scan_line(text: str, denylist: list[str]) -> list[tuple[str, int]]:
+    """返回这一行命中的 (类型, 命中长度)；同一类型只报一次。"""
+    if IGNORE_MARK in text:
+        return []
+    hits: list[tuple[str, int]] = []
+    for match in _HOME_RE.finditer(text):
+        if match.group(1).lower() not in PLACEHOLDER_USERS:
+            hits.append(("local-path", len(match.group(0))))
+            break
+    for kind, pattern in SECRET_PATTERNS:
+        match = pattern.search(text)
+        if match:
+            hits.append((kind, len(match.group(match.lastindex or 0))))
+    lowered = text.lower()
+    for word in denylist:
+        if word.lower() in lowered:
+            hits.append(("denylist", len(word)))
+            break
+    return hits
+
+
+def _excluded(path: str, patterns: Iterable[str]) -> bool:
+    return any(fnmatch.fnmatch(path, pattern) for pattern in patterns)
+
+
+def _parse_diff(diff: str) -> Iterator[AddedLine]:
+    path = None
+    lineno = 0
+    for raw in diff.splitlines():
+        if raw.startswith("+++ "):
+            target = raw[4:].strip()
+            path = None if target == "/dev/null" else (target[2:] if target.startswith("b/") else target)
+            continue
+        if raw.startswith("@@"):
+            match = re.search(r"\+(\d+)(?:,(\d+))?", raw)
+            lineno = int(match.group(1)) if match else 0
+            continue
+        if path is None:
+            continue
+        if raw.startswith("+") and not raw.startswith("+++"):
+            yield AddedLine(path, lineno, raw[1:])
+            lineno += 1
+        elif raw.startswith(" "):
+            lineno += 1
+
+
+def added_lines(root: Path, mode: str, ref: str | None = None) -> Iterator[AddedLine]:
+    if mode == "staged":
+        diff = run_git(root, ["diff", "--cached", "--unified=0", "--no-color", "--no-ext-diff", "--text"])
+        yield from _parse_diff(diff)
+    elif mode == "since":
+        if not ref:
+            raise ValueError("since 模式需要 ref")
+        diff = run_git(root, ["diff", f"{ref}...HEAD", "--unified=0", "--no-color", "--no-ext-diff", "--text"])
+        yield from _parse_diff(diff)
+    elif mode == "worktree":
+        diff = run_git(root, ["diff", "HEAD", "--unified=0", "--no-color", "--no-ext-diff", "--text"], check=False)
+        if not diff:
+            diff = run_git(root, ["diff", "--cached", "--unified=0", "--no-color", "--no-ext-diff", "--text"])
+        yield from _parse_diff(diff)
+        for rel in run_git(root, ["ls-files", "--others", "--exclude-standard", "-z"]).split("\0"):
+            if rel:
+                yield from file_lines(root, rel)
+    elif mode == "all":
+        for rel in run_git(root, ["ls-files", "-z"]).split("\0"):
+            if rel:
+                yield from file_lines(root, rel)
+    else:
+        raise ValueError(f"未知模式：{mode}")
+
+
+def file_lines(root: Path, rel: str) -> Iterator[AddedLine]:
+    path = root / rel
+    if path.suffix.lower() in BINARY_SUFFIXES or not path.is_file():
+        return
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return
+    if b"\0" in data[:8192]:
+        return
+    text = data.decode("utf-8", errors="replace")
+    for index, line in enumerate(text.splitlines(), start=1):
+        yield AddedLine(rel, index, line)
+
+
+LARGE_FILE_LIMIT = 10 * 1024 * 1024
+
+
+def large_files(root: Path, mode: str, ref: str | None = None, limit: int = LARGE_FILE_LIMIT) -> list[Diagnostic]:
+    """大文件进了 Git 历史就删不掉：since 模式查范围内**每个提交**带进来的 blob，后面删掉也照报。
+
+    LFS 指针只有几百字节，不会被报。staged / worktree 模式查待提交文件的大小。
+    """
+    diags: list[Diagnostic] = []
+    if mode == "since" and ref:
+        out = run_git(root, ["rev-list", "--objects", f"{ref}..HEAD"])
+        seen: set[str] = set()
+        objects = []
+        for line in out.splitlines():
+            parts = line.split(" ", 1)
+            if len(parts) == 2 and parts[0] not in seen:
+                seen.add(parts[0])
+                objects.append(parts)
+        if objects:
+            import subprocess
+            payload = "\n".join(sha for sha, _ in objects) + "\n"
+            completed = subprocess.run(["git", "cat-file", "--batch-check=%(objectname) %(objecttype) %(objectsize)"],
+                                       cwd=root, input=payload, capture_output=True, text=True, check=False)
+            sizes = {}
+            for line in completed.stdout.splitlines():
+                sha, kind, size = (line.split() + ["", "", ""])[:3]
+                if kind == "blob" and size.isdigit():
+                    sizes[sha] = int(size)
+            for sha, path in objects:
+                if sizes.get(sha, 0) > limit:
+                    diags.append(Diagnostic(path, "large-file", f"有提交带进了 {sizes[sha] / 1048576:.1f}MB 的文件；"
+                                            "只加一个删除提交不够，历史里还在。改用 Git LFS 或外部存储，"
+                                            "并重写本分支未推送的提交"))
+    elif mode in ("staged", "worktree"):
+        names = run_git(root, ["diff", "--cached", "--name-only", "--diff-filter=AM"]).splitlines()
+        if mode == "worktree":
+            names += run_git(root, ["diff", "--name-only", "--diff-filter=AM"], check=False).splitlines()
+            names += run_git(root, ["ls-files", "--others", "--exclude-standard"]).splitlines()
+        for name in sorted(set(filter(None, names))):
+            path = root / name
+            if path.is_file() and not path.is_symlink() and path.stat().st_size > limit:
+                diags.append(Diagnostic(name, "large-file", f"{path.stat().st_size / 1048576:.1f}MB，超过 "
+                                        f"{limit // 1048576}MB；进了历史就删不掉，改用 Git LFS 或外部存储"))
+    return diags
+
+
+def scan(lines: Iterable[AddedLine], denylist: list[str], exclude: Iterable[str] = ()) -> tuple[list[Diagnostic], int]:
+    """返回 (诊断, 扫过的行数)。"""
+    patterns = list(exclude)
+    diags: list[Diagnostic] = []
+    count = 0
+    for item in lines:
+        if Path(item.path).suffix.lower() in BINARY_SUFFIXES or _excluded(item.path, patterns):
+            continue
+        count += 1
+        for kind, length in scan_line(item.text, denylist):
+            diags.append(Diagnostic(item.path, kind, f"命中 {kind}（长度 {length}），原文不打印", line=item.line))
+    return diags, count

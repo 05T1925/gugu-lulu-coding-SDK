@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "harness": {
+    "packages": {
+      "core": {"include": true},
+      "methods": {"include": true},
+      "harness-dev": {"include": true}
+    }
+  }
+}

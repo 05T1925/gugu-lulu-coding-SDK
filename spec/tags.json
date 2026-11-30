@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "rules": {
+    "any": "真正不限这一维时单独写 [any]，不和其他值混写；purpose 不用 any。",
+    "general": "purpose 没有特殊用途时写 [general]，单独使用，不表示未知。",
+    "new-value": "能放宽已有值的说明就不新增；同义词、缩写不新增；确实缺值才在这里加，并写清 when。"
+  },
+  "dimensions": {
+    "activity": {
+      "title": "在做哪类工作",
+      "values": {
+        "understand": {"title": "需求理解", "when": "读懂需求、设计稿、讨论记录，拆出改动点、范围、验收点或待澄清问题"},
+        "design": {"title": "方案设计", "when": "动手前想清楚怎么做：技术方案、计划、架构或协议设计、方案比选、调研；产出是方案不是代码"},
+        "lookup": {"title": "查知识与定位", "when": "回答现在是怎样的、在哪、以前怎么做的：代码定位、调用链、业务知识、历史决策"},
+        "implement": {"title": "编码实现", "when": "写或改代码与配置，让行为发生变化，包括修 bug 时的那部分改动、重构、迁移"},
+        "mock": {"title": "造数据", "when": "准备让页面或接口跑起来的数据、fixture、mock，本身不运行"},
+        "setup": {"title": "环境与上手", "when": "让人或 Agent 能开始干活：装依赖和工具、初始化项目、登录与凭证、配置 Agent"},
+        "build": {"title": "构建部署", "when": "把代码变成能跑的产物并放到运行的地方：编译、打包、部署到测试环境"},
+        "verify": {"title": "验证", "when": "把改动跑起来确认对不对：测试、预览、联调、回归、验收"},
+        "measure": {"title": "度量与评测", "when": "要一个数或量化证据：性能采集、指标查询、评测、基准"},
+        "troubleshoot": {"title": "排障", "when": "有东西坏了要找原因、止血、恢复：报错、崩溃、不生效、构建失败、告警"},
+        "review": {"title": "审查", "when": "读改动并给出判断，不运行：代码审查、方案审查、安全审查、回应评审意见"},
+        "submit": {"title": "提交合入", "when": "把代码交进主干：分支、worktree、commit、push、解决冲突、MR"},
+        "release": {"title": "发布", "when": "让改动走向用户：发版、灰度、全量、回滚、发布制品"},
+        "document": {"title": "记录与沉淀", "when": "把结论写下来留给以后：交付记录、知识文档、经验卡、决策记录、写 Skill/Rule"},
+        "coordinate": {"title": "协作", "when": "跟人或其他 Agent 打交道：任务交接、通知、分享、多 Agent 协作"}
+      }
+    },
+    "platform": {
+      "title": "交付到哪个端",
+      "values": {
+        "android": {"title": "Android", "when": "产物运行在 Android"},
+        "ios": {"title": "iOS", "when": "产物运行在 iOS"},
+        "web": {"title": "Web", "when": "产物在浏览器或 WebView 里运行"},
+        "server": {"title": "服务端", "when": "产物在服务端或云上运行"},
+        "desktop": {"title": "桌面", "when": "桌面应用或本机常驻程序"},
+        "cli": {"title": "命令行", "when": "命令行工具、脚本"}
+      }
+    },
+    "stack": {
+      "title": "什么技术栈",
+      "values": {
+        "java": {"title": "Java/Kotlin JVM 服务", "when": "Spring、Maven/Gradle 体系的服务端"},
+        "python": {"title": "Python", "when": "Python 服务、脚本或工具"},
+        "node": {"title": "Node.js", "when": "Node 服务、CLI 或工具"},
+        "typescript": {"title": "TypeScript/JavaScript 前端", "when": "浏览器前端、React 等 Web 技术"},
+        "react-native": {"title": "React Native", "when": "RN 及其动态化变体"},
+        "native-mobile": {"title": "原生移动端", "when": "Android(Kotlin/Java) 与 iOS(Swift/ObjC) 原生代码"},
+        "go": {"title": "Go", "when": "Go 服务或工具"},
+        "rust": {"title": "Rust", "when": "Rust 程序"},
+        "sql": {"title": "SQL/数据", "when": "数据库、数据查询与数据管道"},
+        "llm-agent": {"title": "LLM 与 Agent", "when": "调用大模型、Prompt、Agent 编排、工具调用、评测"},
+        "shell": {"title": "Shell", "when": "bash/zsh 脚本与命令行环境"}
+      }
+    },
+    "concern": {
+      "title": "关注哪方面质量",
+      "values": {
+        "performance": {"title": "性能", "when": "快、不卡、省资源，包括 Agent 自身的上下文与耗时开销"},
+        "telemetry": {"title": "日志与埋点", "when": "运行时产生的可查数据：日志规范、埋点、调试日志"},
+        "ui": {"title": "界面与交互", "when": "界面长得对、动得对、在对的时候出现"},
+        "stability": {"title": "稳定与一致", "when": "不崩、不出错、新旧兼容、状态和数据对得上、并发与生命周期"},
+        "api-contract": {"title": "接口与契约", "when": "两边对得上：前后端接口、协议、Schema、跨模块契约"},
+        "security": {"title": "安全与隐私", "when": "凭证、权限、脱敏、隐私、注入、安全边界"},
+        "code-quality": {"title": "代码质量", "when": "好读、好改、好测：职责、重复、注释、测试规范、可移植性"},
+        "experiment": {"title": "开关与灰度", "when": "行为由配置控制：功能开关、灰度、AB、回滚开关"}
+      }
+    },
+    "env": {
+      "title": "在哪个环境跑",
+      "values": {
+        "local": {"title": "本机", "when": "本机开发环境、单测、本地服务"},
+        "browser": {"title": "浏览器", "when": "浏览器里预览或验证"},
+        "device": {"title": "真机与模拟器", "when": "手机真机或模拟器"},
+        "test-env": {"title": "测试环境", "when": "共享或独占的测试、预发环境"},
+        "production": {"title": "线上", "when": "已发布的线上环境"}
+      }
+    },
+    "purpose": {
+      "title": "这份物料本身是什么",
+      "values": {
+        "index": {"title": "指路", "when": "只把人指到别处、自己不执行步骤：目录、路由表、导航"},
+        "record": {"title": "旧记录", "when": "某次任务留下的记录，只在追溯时有用"},
+        "template": {"title": "空模板", "when": "只给结构没有实际内容的写作模板"},
+        "flow": {"title": "总编排", "when": "主要做调度，把一串动作串起来，具体步骤交给别的 Skill"},
+        "general": {"title": "普通物料", "when": "不属于上面的特殊用途"}
+      }
+    }
+  }
+}

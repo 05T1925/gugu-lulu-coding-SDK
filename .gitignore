@@ -1,0 +1,19 @@
+__pycache__/
+*.pyc
+.DS_Store
+.venv/
+
+# wentao-skill：个人本地文件不进 Git
+AGENTS.local.md
+.wskill/denylist.local.txt
+.wskill/*.local.json
+.wskill/fingerprint.json
+deliveries/
+
+# wskill apply 生成的投影，按个人选择重新生成，不进 Git
+.agents/
+.claude/skills
+.codex/skills
+AGENTS.gen.md
+RULES.gen.md
+DOCS.gen.md

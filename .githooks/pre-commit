@@ -1,0 +1,19 @@
+#!/bin/sh
+# 本仓自己的提交前检查：扫描暂存区新增行，并检查物料格式。
+# 用仓库内的 bin/wskill，不依赖全局安装。
+set -u
+
+repo_root=$(git rev-parse --show-toplevel)
+
+"$repo_root/bin/wskill" scan --staged || {
+  echo "提交被拦下：暂存内容含敏感信息（本机路径 / 密钥 / 敏感词）。确需保留的行在行尾加注释 wskill-scan: ignore" >&2
+  exit 1
+}
+
+if git diff --cached --name-only | grep -qE '^(skills|rules|notes)/'; then
+  "$repo_root/bin/wskill" check || {
+    echo "提交被拦下：物料格式检查没通过" >&2
+    exit 1
+  }
+fi
+exit 0

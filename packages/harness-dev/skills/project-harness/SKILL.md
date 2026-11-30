@@ -1,0 +1,102 @@
+---
+name: project-harness
+description: 给项目搭 Agent 工作台：新建项目、接手一个仓库想让 AI 更好地在里面干活，或要写或改 AGENTS.md、门禁配置、模块级规则时使用。用 wskill init 铺骨架，把事实源、分层边界和验证命令写成 Agent 能执行的约定。
+defaultVisibility: visible
+metadata:
+  activity: [setup, document]
+  platform: [any]
+  stack: [any]
+  concern: [code-quality]
+  env: [local]
+  purpose: [general]
+---
+
+# project-harness：让仓库自己告诉 Agent 怎么干活
+
+## 目标
+
+Agent 进入仓库时，不靠你每次口头交代，就能知道：
+
+1. 这是什么项目、主要模块各管什么（**事实**）
+2. 哪些文件是「以它为准」的事实源（**权威位置**）
+3. 改代码时哪些边界不能越（**分层和禁区**）
+4. 怎么证明改对了（**验证命令**）
+
+## 一键铺骨架
+
+```bash
+wskill init            # 先看计划：识别技术栈，列出会新建的文件
+wskill init --apply    # 写入；已有文件一律跳过，不覆盖
+wskill init --apply --claude   # 同时生成只含 @AGENTS.md 的 CLAUDE.md
+```
+
+会生成：
+- `AGENTS.md`：按模板填好项目名、技术栈和验证命令，其余小节留给你补
+- `.wskill/gate.json`：按技术栈生成的门禁（测试、类型检查、敏感信息扫描、空白检查）
+- `.githooks/pre-commit`：提交前扫描暂存区（项目已经有 husky 之类的 hook 时不动，只提示）
+- `.gitignore` 追加：`AGENTS.local.md`、`.wskill/denylist.local.txt`、`deliveries/`
+
+## 把方法库的物料投影进项目（可选）
+
+想让这个项目的 Agent 直接看到某几个包的 Skill 和规则索引，在方法库里投影到项目目录：
+
+```bash
+cd <wentao-skill 目录>
+wskill apply --target <项目目录>      # 生成 <项目>/.agents/skills/、RULES.gen.md、DOCS.gen.md、AGENTS.gen.md
+```
+
+然后在项目 AGENTS.md 里加一句：「开始前读 AGENTS.gen.md；与任务相关的规则见 RULES.gen.md，打开原文并遵守」。
+生成物带标记、不覆盖已有文件；记得把它们加进项目的 `.gitignore`（或者决定提交它们）。
+
+## 项目自己的规则选择
+
+规则多了以后不要全量塞进上下文。照方法库的做法给规则写 `when`，任务开始时写一份画像让 Agent 只读相关的：
+
+```bash
+echo '{"operations":["code-change","call-external"],"languages":["python"]}' | wskill rules --profile -
+```
+
+## 写 AGENTS.md 的原则
+
+- **短**：每次会话都会读它。只写本仓特有的事实和约束，通用做法交给 Skill
+- **写事实源索引**：「聊天协议类型：`src/types/chat.ts`」「Store 唯一入口：`src/store/index.ts`」。冲突时以它们为准
+- **写升级规则**：比如「同一组件要加第二个 guard 时先抽决策模型」
+- **写验证命令**：要能直接复制运行；提交前至少跑哪几条
+- **写禁区**：只写真实发生过、或后果严重的（不许 UI 直接调 API、不许改生成文件……）。每条写清违反的后果
+- **层级**：根 `AGENTS.md` 写全局，模块目录放自己的 `AGENTS.md` 写局部规则。冲突时取更具体、更严的那条
+- **个人偏好**放 `AGENTS.local.md`（不进 Git）
+
+## 分层边界怎么落地
+
+光写在 AGENTS.md 里不够，能自动检查的就做成检查：
+
+| 约束 | 可以怎么查 |
+|---|---|
+| UI 层不能 import store/api | ESLint `no-restricted-imports` 按目录配 overrides |
+| 只能从模块根入口 import | ESLint `import/no-internal-modules` 或自写脚本 |
+| 某目录禁止新增文件 | `git diff --name-status --diff-filter=A` 检查 |
+| 开关只能从一个 Provider 读 | grep 脚本检查新增行（见 `docs/` 里的门禁示例） |
+| 全量类型检查零错误 | pre-push hook 跑 `tsc --noEmit` |
+
+把这些命令加进 `.wskill/gate.json`。
+
+## 多端/多模块协作的契约格式
+
+当一层要等另一层补能力时（UI 等研发、前端等后端），用固定格式交接，避免「我以为你会做」：
+
+```text
+待补充契约
+State：名称 / 类型 / 使用场景 / 默认值与边界
+Action：名称 / 参数 / 触发位置 / 触发后预期
+
+已交付契约
+Binding/接口：xxx
+State / Actions：...
+验证：<已运行的命令>
+```
+
+## 维护
+
+- 文档和代码冲突时以代码为准，并顺手修文档
+- 废弃的脚本和文档要删掉，不留「已弃用但还在」的陷阱
+- 每加一条规则，说得出它挡的是哪个真实问题；挡不住任何问题的规则删掉

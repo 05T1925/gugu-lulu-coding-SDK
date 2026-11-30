@@ -1,0 +1,111 @@
+---
+name: skill-authoring
+description: 写或改 Agent Skill、Rule、Doc、包说明这类给 AI 读的物料时使用：包括新建 Skill、把一套做法沉淀成 Skill 或 Rule、Skill 不触发或触发错、内容太长要拆分、新建一个包。给出包结构、头部字段、写法和 wskill check / apply 校验流程。
+defaultVisibility: visible
+metadata:
+  activity: [document, design]
+  platform: [any]
+  stack: [any]
+  concern: [code-quality]
+  env: [local]
+  purpose: [general]
+---
+
+# skill-authoring：写给 Agent 看的物料
+
+## 先搜，再写
+
+```bash
+wskill search --ignore-include <关键词>
+```
+
+已经有讲同一件事的物料就改那一份。同一个事实只在一处写全，别处只放一句话加精确指向。
+
+## 选类型、选包
+
+| 类型 | 放什么 | 位置 |
+|---|---|---|
+| Skill | 一类任务的做法：步骤、判断条件、命令 | `packages/<包>/skills/<name>/SKILL.md` |
+| Rule | 一条约束（must / should），可按任务画像自动选中 | `packages/<包>/rules/<id>.md` |
+| Doc | 背景资料、模板、参考 | `packages/<包>/docs/<名>.md` 或 `docs/<主题>/index.md` |
+| 包说明 | 装了这个包的每个会话都读的几条约定（要短） | `packages/<包>/AGENTS.md` |
+| 偏好 | 因人而异的行为开关（boolean / enum） | `packages/<包>/preferences.json` |
+| 经验卡片 | 一次具体经验（不属于任何包、不投影） | `notes/lessons/` |
+
+包 = 一个领域（职能或技术栈）。新建包要有 `package-info.json`（name、description、maintainers）。
+
+## Skill 的结构
+
+```text
+packages/<包>/skills/<name>/
+├── SKILL.md            # 入口：触发条件、核心步骤、路由表，控制在 200 行以内
+├── references/         # 按需读取的细节，每份一个主题
+├── scripts/            # 确定性的操作做成脚本，Skill 里只写怎么调用
+└── agents/openai.yaml  # 只在需要禁止 Codex 自动触发时放
+```
+
+## 头部
+
+```yaml
+---
+name: my-skill                 # Skill：小写字母数字连字符，和目录名一致；Rule 用 id
+description: 做什么；在什么情况下用（列出触发信号）。≤1024 字
+defaultVisibility: visible     # visible 进入口和索引；searchable 只能搜到（默认）；hidden 都不出现
+# disable-model-invocation: true   # 只允许用户手动调用
+metadata:                      # 六维都要写，取值见 wskill tags <维度>
+  activity: [...]
+  platform: [...]              # 真不限就单独写 [any]
+  stack: [...]
+  concern: [...]
+  env: [...]
+  purpose: [general]           # 不用 any；普通物料写 general
+---
+```
+
+Rule 的额外字段（`level`、`when`、`requires`、`verification`）和正文六节模板见 Doc `rule-template`（`packages/harness-dev/docs/rule-template.md`）。
+
+## description 决定会不会被触发
+
+Agent 只看 description 决定要不要加载，所以：
+
+- **先说能做什么，再列触发信号**：「…时使用」，把用户可能说的话、可能遇到的场景写进去
+- 写清**边界**：哪些相似任务不归它管，该去哪
+- 不写「强大的」「全面的」这类空话
+
+## 正文的写法
+
+- **路由优先**：入口放一张「我要做 X → 读 Y」的表，细节放 references，按需读
+- **写判断条件，不写口号**：「同一处要加第二个 if 时停下」比「保持代码整洁」有用
+- **硬约束**只用于四类：资产破坏、安全边界、关键事实漏查、门禁绕过；写清违反的后果和 Agent 能自己判断的触发条件
+- **命令要能直接复制运行**；**给输出模板**
+- 中文为主；命令、路径、字段名、专有名词保留原文
+- 不写「自行搜索」「参考相关文档」这类没有指向的话
+
+## 引用规则（投影后不能断）
+
+宿主读的是投影到 `.agents/skills/<name>/` 下的副本，所以：
+
+- 指别的 Skill：**写 Skill 名**（「见 `tdd`」），不写路径
+- 指别的 Rule：写 id
+- 指别的包里的文件：写**从仓库根出发的路径**（`packages/<包>/docs/x.md`）
+- Skill 里不写跨出本 Skill 目录的 `../`；Skill 跑起来离不开的内容放进自己的目录
+
+`wskill check` 会对跨目录的 `../` 给 warning（CROSS_PATH），对不存在的相对链接报 error。
+
+## 校验与生效
+
+```bash
+wskill check                 # 头部、标签、链接、重名、偏好声明
+wskill apply                 # 按选择投影 .agents/skills 和 RULES/DOCS/AGENTS.gen.md
+wskill list --all            # 看每份物料装没装、可见性
+```
+
+新物料默认不选中：包已整包选中时自动生效；否则在 `wskill.config.json`（仓库默认）或个人选择里写 include。要让全局各 Agent 也能用：`wskill install --apply`。
+
+## 演进
+
+- 不触发：改 description，补触发信号
+- 触发错了：在 description 里写清边界
+- 太长：拆进 references；两份讲同一件事就合并
+- 只为弥补当下模型短板加的步骤，写成能整块删掉的样子
+- 能自动检查的约束，做成 `.wskill/gate.json` 里的一条检查，而不是只写在文字里

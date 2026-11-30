@@ -1,0 +1,42 @@
+{
+  "git.autoCommit": {
+    "type": "boolean",
+    "default": true,
+    "description": "做完一个逻辑单元、验证通过后，是否自动提交到本地 Git（用户明确要求或禁止时以用户为准）"
+  },
+  "git.autoPush": {
+    "type": "boolean",
+    "default": false,
+    "description": "用户没说推不推时，是否推送当前任务分支；关着就停在本地并报告，不再追问"
+  },
+  "git.worktreeMode": {
+    "type": "enum",
+    "default": "auto",
+    "description": "新任务要不要单开 worktree",
+    "options": {
+      "always": "总是用 worktree；建不了就改用不覆盖他人工作的现场，并记 FINDING",
+      "auto": "当前 checkout 安全就直接用；有并发、占用或归属冲突时才建 worktree",
+      "never": "不用 worktree；当前 checkout 不安全时仍要隔离，并记 FINDING"
+    }
+  },
+  "workflow.confirmDesign": {
+    "type": "enum",
+    "default": "risky",
+    "description": "改代码前是否先把方案给用户确认",
+    "options": {
+      "always": "每个任务都先给方案，确认后再改",
+      "risky": "只有高风险（涉及数据、金额、权限、对外接口、删除、迁移）或改动超过约 200 行时先确认",
+      "never": "直接改，方案写进交付说明"
+    }
+  },
+  "verify.tdd": {
+    "type": "enum",
+    "default": "bugfix",
+    "description": "什么时候要求先写失败测试再实现",
+    "options": {
+      "always": "所有行为变更都先写失败测试",
+      "bugfix": "修 bug 必须先有复现的失败测试；新功能尽量先写",
+      "never": "不强制；仍要在交付里给出验证证据"
+    }
+  }
+}

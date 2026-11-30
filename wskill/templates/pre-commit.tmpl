@@ -1,0 +1,17 @@
+#!/bin/sh
+# 由 wskill init 生成：提交前扫描暂存区新增行里的本机绝对路径、密钥和自定义敏感词。
+# 没装 wskill 时只提示、不拦提交（流程检查不阻塞人）；装了且命中时拦下。
+set -u
+
+if command -v wskill >/dev/null 2>&1; then
+  wskill scan --staged
+  status=$?
+  if [ "$status" -eq 1 ]; then
+    echo "提交被拦下：上面列出的行含敏感信息。确需保留的行在行尾加注释 wskill-scan: ignore" >&2
+    exit 1
+  fi
+  exit 0
+fi
+
+echo "提示：没找到 wskill 命令，跳过敏感信息扫描（安装：wentao-skill 仓库里运行 bin/wskill install --bin --apply）" >&2
+exit 0

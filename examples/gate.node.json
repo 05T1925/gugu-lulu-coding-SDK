@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "checks": [
+    {"name": "类型检查", "kind": "static", "command": "npx tsc --noEmit",
+     "paths": ["*.ts", "*.tsx", "tsconfig*.json", "package.json"]},
+    {"name": "Lint", "kind": "static", "command": "npx eslint . --max-warnings 0",
+     "paths": ["*.ts", "*.tsx", "*.js", "*.jsx", ".eslintrc*", "eslint.config.*"]},
+    {"name": "单元测试", "kind": "unit", "command": "npm test -- --silent",
+     "paths": ["src/**", "test/**", "tests/**", "package.json"], "timeout": 900},
+    {"name": "UI 层不直连数据层", "kind": "static",
+     "command": "! grep -rnE \"from ['\\\"](\\.\\./)+(store|api|services)/\" src/components || (echo 'components 不能直接 import store/api/services' && exit 1)",
+     "paths": ["src/components/**"]},
+    {"name": "敏感信息扫描", "kind": "metric", "command": "wskill scan --since {base}", "needs_base": true},
+    {"name": "E2E", "kind": "e2e", "command": "npm run e2e", "paths": ["src/pages/**", "src/api/**"],
+     "skip_if_failed": true, "timeout": 1800}
+  ],
+  "unchecked": [
+    {"paths": ["*.md", "docs/**", "public/**"], "why": "文档和静态资源"}
+  ]
+}
