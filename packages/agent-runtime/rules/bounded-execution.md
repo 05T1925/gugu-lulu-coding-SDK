@@ -1,0 +1,62 @@
+---
+id: bounded-execution
+level: must
+description: 写 Agent 循环、工具调用、编排流程、批处理或任何有「循环/递归/并发」的运行时代码时读：所有上限（轮数、超时、并发、深度、预算）必须显式写在代码里，每个上限都有测试断言它真的生效。
+defaultVisibility: visible
+when:
+  operations: [code-change]
+  surfaces: [llm, cli]
+  effects: [cpu, money]
+phases: [design, implement, verify]
+verification: [maxTurns-enforced, timeout-enforced, concurrency-enforced]
+metadata:
+  activity: [design, implement, verify]
+  platform: [server, cli]
+  stack: [llm-agent, node, python]
+  concern: [stability, performance]
+  env: [any]
+  purpose: [general]
+---
+
+# bounded-execution：没有上限的循环不要交付
+
+**根因**：Agent 应用的两个常见坏局：① 模型陷入工具调用循环，账单线性增长直到超时；② 编排流程用 `Promise.all` 对几百条数据并发，把下游打爆。这两种都属于「写代码时没想上限」。
+
+## Scope
+- Agent turn 循环、工具执行、编排 `parallel`/`map`、递归子流程、批处理。
+
+## Required practices
+
+**turn 循环**：
+- `maxTurns` 显式传（不要靠供应商的隐含上限）；到达上限以「达到上限」结束，不假装完成。
+- 单个 turn 有超时；超时后以当前状态结束，不重试这一轮。
+
+**工具执行**：
+- 每个工具有 `timeoutMs`；用 `Promise.race(execute, timeout)` 而不是把超时权交给工具本身——工具可能忽略 signal。
+- 请求有总预算（deadline）；单工具超时从总预算里扣，不单独延长总预算。
+- 并发工具调用时有信号量上限。
+
+**编排**：
+- `parallel([...])` 和 `map(items, fn)` 都接受显式 `concurrency`；默认值不大于 4，不写 `Infinity`。
+- 子流程（`subflow`）有深度上限；超出时报 `FlowError`，不静默截断。
+
+**批处理**：
+- `items` 大时分批处理，每批大小显式，不一次性 `Promise.all`。
+- 有总条数上限；处理完后如实报告「处理了 N 条，跳过 M 条，原因…」。
+
+**预算感知**：
+- 在 Skill 或工具声明里写 `timeout_ms` / `concurrency` 后，调用器**必须读这些字段并执行**（见 Rule `schema-at-boundary`）。
+- 长流程要有 checkpoint：半途断掉后重跑，不从头重新付费。
+
+## Forbidden practices
+- `while (true)` 或 `loop until done` 而没有外层轮数上限。
+- `Promise.all(bigArray)` 且 `bigArray` 大小不可预测。
+- `setTimeout(() => reject(), ms)` 但工具还在跑（Promise 没有被竞争，只是设置了超时标志）。
+- 在 frontmatter / 注释里写 `timeout_ms: 3000`，调用器里没有读它。
+
+## Verification
+- `maxTurns=2` 时第三轮不发起模型调用；`timeoutMs` 后工具被 Promise.race 切断（哪怕工具忽略 signal）；`concurrency=2` 时第三个任务等前两个之一完成。
+- 子流程超过深度上限时 `FlowError`；`parallel([])` 返回 `[]` 不报错。
+
+## Exceptions
+- 读取已知数量的本地文件时，`Promise.all` 是合法的，前提是文件数量在设计时已知且有上限。

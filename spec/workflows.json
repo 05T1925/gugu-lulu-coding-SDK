@@ -41,6 +41,17 @@
         "conclude": "结论、置信度、建议、待验证项"
       }
     },
+    "agent-build": {
+      "title": "Agent 应用开发",
+      "stages": {
+        "brief": "要自动化的任务、输入输出、成功标准、非目标",
+        "contract": "状态存哪（事件日志）、一步完成的判定、工具契约（schema/超时/并发/权限）、上限与预算",
+        "loop": "主循环、五类事件、工具结果回消息、结构化输出与修复轮；先有失败用例",
+        "orchestrate": "多步编排（phase/agent/parallel/subflow）、稳定 step id、checkpoint 续跑",
+        "verify": "每个上限一条测试；断线重放、崩溃续跑、工具超时、结构化输出失败各一条",
+        "closeout": "能力边界与未验证项、成本与延迟、遗留风险、要沉淀的经验"
+      }
+    },
     "incident": {
       "title": "线上问题",
       "stages": {

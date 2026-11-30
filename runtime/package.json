@@ -1,0 +1,36 @@
+{
+  "name": "loom-agent-kit",
+  "version": "0.2.0",
+  "description": "零依赖的 Agent 运行时：事件日志、显式 turn 循环、代码化编排、按需加载的 Skill、可插拔指标与深度调研流程。",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./events": "./src/core/events.mjs",
+    "./schema": "./src/core/schema.mjs",
+    "./tools": "./src/core/tools.mjs",
+    "./provider": "./src/core/provider.mjs",
+    "./agent": "./src/core/agent.mjs",
+    "./skills": "./src/core/skills.mjs",
+    "./flow": "./src/flow/flow.mjs",
+    "./metrics": "./src/observe/metrics.mjs",
+    "./research": "./src/research/deep-research.mjs",
+    "./types": "./types/index.d.ts"
+  },
+  "types": "./types/index.d.ts",
+  "files": [
+    "src",
+    "types",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test 'test/*.test.mjs'",
+    "example": "node examples/quickstart.mjs",
+    "example:research": "node examples/flow-research.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "private": true,
+  "dependencies": {}
+}
