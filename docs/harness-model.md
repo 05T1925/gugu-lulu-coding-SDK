@@ -34,6 +34,7 @@ packages/<包>/ (源文件，进 Git)                  个人选择 ~/.wskill/pe
 | `frontend` | UI 与逻辑分层、请求与不确定状态、客户端安全 | 按需 |
 | `llm-agent` | 工具契约必须执行、Prompt 资产、模型可见即可回放、检索诚实；llm-evaluation | 按需 |
 | `agent-runtime` | 主循环、代码化编排、渐进式 Skill、深度调研；运行即事件日志、有界执行、schema 在边界执行、人在环不阻塞 | 按需 |
+| `agent-engineering` | 流式网关迁移、ReAct Loop 结算/中断、复跑评测冻结与隔离、指标口径（分母/未知/分位）、前端五层分层；三条规则 | 按需 |
 
 ## 选择（include + visibility）
 

@@ -1,0 +1,5 @@
+{
+  "name": "Agent 工程化与服务化",
+  "description": "把 LLM/Agent 能力落进真实后端服务时用的规则与做法：流式网关迁移（unary→server-stream，首帧保兼容）、ReAct Loop 的结算与中断语义、base/candidate 复跑评测的冻结与隔离、指标口径（分母/未知/分位）、可观测性探针、前端五层分层与绑定。做 agent 服务端、对话链路迁移、评测平台、指标看板时装。",
+  "maintainers": []
+}

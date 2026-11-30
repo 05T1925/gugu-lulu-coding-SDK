@@ -1,0 +1,27 @@
+# Agent 工程化与服务化
+
+这个包管「把大模型能力落进真实后端服务、并在真实流量下可观测可回归」这件事。
+它和另外两个包的分工：
+
+| 包 | 管什么 | 什么时候看 |
+|---|---|---|
+| `llm-agent` | 调模型的应用层规则：工具契约、Prompt 资产、检索诚实、评测纪律、语音延迟 | 写 LLM 应用逻辑 |
+| `agent-runtime` | 运行时 SDK 的做法：事件日志、有界执行、schema 在边界、代码化编排、调研 | 写/用运行时 |
+| **`agent-engineering`** | **服务化与工程落地**：流式网关迁移、Loop 语义、复跑评测、指标口径、可观测性、前端分层 | 把 agent 接入真实服务、做回归、搭看板、拆 UI |
+
+## 路由：我要做 X → 读哪个
+
+| 我要做… | 读 |
+|---|---|
+| 把 Java/Python 里直接调 LLM 改成独立 agent 服务（unary → 流式） | Skill `streaming-agent-gateway` |
+| 设计或审查一个工具循环的提交/重试/中断语义 | Skill `react-loop-settlement` |
+| 给一条对话链路做「新版本 vs 老版本」回归评测 | Skill `agent-replay-evaluation` + Rule `evaluation-freeze-and-isolate` |
+| 给 agent 服务加指标、看板、埋点 | Rule `telemetry-honest-metrics` |
+| 拆一个 RN/前端 AI 页面，让 UI 不碰 store/bridge | Skill `frontend-agent-layering` + Rule `one-owner-layers` |
+| 让每次 agent 运行都能事后复盘 | Rule `observability-probe-is-truth` |
+
+## 三条硬规则
+
+1. **冻结才可比**：评测和对照，输入与版本都要先冻成不可变标识（L0031、Rule `evaluation-freeze-and-isolate`）。
+2. **未知不猜成已知**：指标里无法分类的，报 `unclassified`，不归 hit、不补 100%（L0032、Rule `telemetry-honest-metrics`）。
+3. **一个 owner 一层**：UI 不拥有业务事实源，bridge/协议收敛在 adapter，越界由门禁挡（L0033、Rule `one-owner-layers`）。

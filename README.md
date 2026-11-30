@@ -22,7 +22,7 @@ wskill（Python）                        loom（Node，runtime/）
 
 | 目录 | 内容 |
 |---|---|
-| `packages/` | 7 个包，每个包是一组 Skill、Rule、Doc，可以按需安装 |
+| `packages/` | 8 个包，每个包是一组 Skill、Rule、Doc，可以按需安装 |
 | `wskill/` | 过程层 SDK 和 `wskill` 命令，零依赖，Python 3.9+ |
 | `runtime/` | 运行时层 SDK `loom`，零依赖，Node ≥18 ESM，91 个用例 |
 | `spec/` | 标签词表 `tags.json`、工作流阶段 `workflows.json` |
@@ -42,6 +42,7 @@ wskill（Python）                        loom（Node，runtime/）
 | `frontend` | UI 与逻辑分层、请求与不确定状态、客户端安全 | 按需 |
 | `llm-agent` | 工具契约必须执行、Prompt 资产、模型可见即可回放、检索诚实（空结果 ≠ 不可用）；`llm-evaluation`、`realtime-voice-latency`（语音延迟预算） | 按需 |
 | `agent-runtime` | `agent-runtime-loop`、`workflow-as-code`、`progressive-skill-disclosure`、`deep-research`；规则：运行即事件日志、有界执行、schema 在边界执行、人在环不阻塞 | 按需 |
+| `agent-engineering` | `streaming-agent-gateway`（unary→stream 迁移）、`react-loop-settlement`（结算/中断语义）、`agent-replay-evaluation`（复跑评测）、`frontend-agent-layering`（五层分层）；规则：evaluation-freeze-and-isolate、telemetry-honest-metrics、one-owner-layers | 按需 |
 
 ### `wskill` 命令
 
