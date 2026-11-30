@@ -40,7 +40,7 @@ wskill（Python）                        loom（Node，runtime/）
 | `harness-dev` | `skill-authoring`、`project-harness`、`agent-note`、`workspace-onboarding`（多仓接入与 ready/partial/blocked 自检）；规则模板、知识时效 | 装 |
 | `backend` | 按画像选中的规则：外部调用、状态与幂等、异步一致性、数据库变更、配置与开关、可观测、数据与隐私、Java 服务 | 按需 |
 | `frontend` | UI 与逻辑分层、请求与不确定状态、客户端安全 | 按需 |
-| `llm-agent` | 工具契约必须执行、Prompt 资产、模型可见即可回放、检索诚实（空结果 ≠ 不可用）；`llm-evaluation` | 按需 |
+| `llm-agent` | 工具契约必须执行、Prompt 资产、模型可见即可回放、检索诚实（空结果 ≠ 不可用）；`llm-evaluation`、`realtime-voice-latency`（语音延迟预算） | 按需 |
 | `agent-runtime` | `agent-runtime-loop`、`workflow-as-code`、`progressive-skill-disclosure`、`deep-research`；规则：运行即事件日志、有界执行、schema 在边界执行、人在环不阻塞 | 按需 |
 
 ### `wskill` 命令
