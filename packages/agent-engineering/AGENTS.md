@@ -18,10 +18,17 @@
 | 给一条对话链路做「新版本 vs 老版本」回归评测 | Skill `agent-replay-evaluation` + Rule `evaluation-freeze-and-isolate` |
 | 给 agent 服务加指标、看板、埋点 | Rule `telemetry-honest-metrics` |
 | 拆一个 RN/前端 AI 页面，让 UI 不碰 store/bridge | Skill `frontend-agent-layering` + Rule `one-owner-layers` |
-| 让每次 agent 运行都能事后复盘 | Rule `observability-probe-is-truth` |
+| 让每次 agent 运行都能事后复盘（trace、终态、重试关系） | 经验卡 L0021–L0023、L0030 |
+| 上游服务加一个枚举，下游要改十几处 | Rule `upstream-enum-governance` + 经验卡 L0035 |
 
 ## 三条硬规则
 
 1. **冻结才可比**：评测和对照，输入与版本都要先冻成不可变标识（L0031、Rule `evaluation-freeze-and-isolate`）。
 2. **未知不猜成已知**：指标里无法分类的，报 `unclassified`，不归 hit、不补 100%（L0032、Rule `telemetry-honest-metrics`）。
 3. **一个 owner 一层**：UI 不拥有业务事实源，bridge/协议收敛在 adapter，越界由门禁挡（L0033、Rule `one-owner-layers`）。
+
+## 一条跨服务规则
+
+- **上游的词只翻译一次**：跨服务枚举渗进 N 个文件时，建唯一防腐层 + 枚举遍历契约测试 +
+  未知值兜底 + 能力协商（Rule `upstream-enum-governance`、L0035）；规则还要写进 Agent 会读的
+  规范并由门禁强制，否则 AI 会就近再造方言（L0036、L0037）。
