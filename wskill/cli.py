@@ -15,7 +15,7 @@
 
     wskill rules [--profile 文件|-]        按任务画像选出必须读的 Rule
     wskill scan --staged|--worktree|--since REF|--all     敏感信息与大文件扫描
-    wskill gate [--base REF] [--all] [--only 名] [--dry-run]   按改动路径跑验证门禁
+    wskill gate [--base REF] [--all] [--only 名] [--dry-run] [--fresh]   按改动路径跑验证门禁；--fresh 只看证据是否覆盖当前代码
     wskill init [目录] [--apply] [--no-hooks] [--claude]   给项目铺 Agent 工作台骨架
     wskill install [--host claude,codex] [--bin] [--apply] [--uninstall]   把投影的 Skill 装到各宿主
 
@@ -381,8 +381,15 @@ def cmd_scan(args: argparse.Namespace) -> int:
 
 def cmd_gate(args: argparse.Namespace) -> int:
     root = _root(args, (".wskill", ".git"))
+    if args.fresh:
+        state = gate.freshness(root)
+        lines = [f"门禁证据：{state['state']}" + (f"（{state['reason']}）" if state.get("reason") else "")]
+        emit({"ok": state["state"] == "fresh", "command": "gate", **state}, args.json, lines)
+        return 0 if state["state"] == "fresh" else 1
     report = gate.run(root, base=args.base, force_all=args.all, only=args.only, dry_run=args.dry_run,
                       config_path=args.config)
+    if not args.dry_run and not args.only:
+        report["recorded"] = gate.record(root, report)
     emit(report, args.json, gate.render(report))
     return 0 if report["ok"] else 1
 
@@ -636,6 +643,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--all", action="store_true", help="不管改动，全跑")
     p.add_argument("--only", action="append", help="只跑指定名字的检查，可重复")
     p.add_argument("--dry-run", action="store_true", help="只列出会跑什么")
+    p.add_argument("--fresh", action="store_true", help="不跑检查，只看最近一次门禁是否覆盖当前代码")
     p.add_argument("--config", help="门禁配置路径（默认 .wskill/gate.json）")
     p.set_defaults(func=cmd_gate)
 

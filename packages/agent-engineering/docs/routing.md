@@ -47,4 +47,8 @@ metadata:
 | Agent 工具的错误信息怎么写 | 经验卡 L0070 + Rule `tool-contracts` |
 | 判断 Agent 任务是否真的完成、自动验收与放行 | Rule `completion-judgment` + 经验卡 L0083 |
 | 让 Agent 自动修 bug、审 AI 给的修复方案 | Rule `fix-at-root`（core 包）+ 经验卡 L0084 |
+| Agent 账单超预期、做一次成本体检 | Skill `agent-cost-audit`（llm-agent 包）+ 经验卡 L0099 |
+| Agent 宿主怎么保存「以后都允许」的授权 | Rule `agent-capability-grant` + 经验卡 L0104 |
+| 本机会话追踪、用量记录怎么存、能不能给模型看 | Rule `event-log-as-truth`（agent-runtime 包）+ 经验卡 L0103 |
+| 搭 Skill 分发或市场：身份、冻结、原子发布 | Skill `skill-authoring` 的 references/skill-lifecycle.md + 经验卡 L0101 |
 | 给自动化 Agent 新增自主动作 | 文档 `packages/agent-runtime/docs/long-running-dev-agent.md` + 经验卡 L0091 |

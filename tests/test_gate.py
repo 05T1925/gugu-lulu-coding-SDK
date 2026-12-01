@@ -99,3 +99,53 @@ class RunTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FreshnessTest(unittest.TestCase):
+    def test_record_tracks_the_verified_snapshot(self):
+        with TempRepo() as root:
+            gate_config(root, [{"name": "ok", "command": "true"}])
+            write(root, "a.py", "x = 1\n")
+            git(root, "add", "."); git(root, "commit", "-qm", "init")
+            self.assertEqual(gate.freshness(root)["state"], "none")
+            code, payload = run_cli("gate", "--root", str(root))
+            self.assertEqual((code, payload["recorded"]["verdict"]), (0, "passed"))
+            self.assertEqual(gate.freshness(root)["state"], "fresh")
+            write(root, "a.py", "x = 2\n")                       # 验证之后又改了代码
+            self.assertEqual(gate.freshness(root)["state"], "stale")
+            git(root, "commit", "-qam", "change")                 # 提交了也一样：验证的不是这一版
+            self.assertEqual(gate.freshness(root)["state"], "stale")
+            code, payload = run_cli("gate", "--fresh", "--root", str(root))
+            self.assertEqual((code, payload["state"]), (1, "stale"))
+            run_cli("gate", "--root", str(root))
+            code, payload = run_cli("gate", "--fresh", "--root", str(root))
+            self.assertEqual((code, payload["state"]), (0, "fresh"))
+            write(root, "new.py", "y = 1\n")                     # 新增未跟踪文件也算改动
+            self.assertEqual(gate.freshness(root)["state"], "stale")
+
+    def test_failed_and_partial_runs(self):
+        with TempRepo() as root:
+            gate_config(root, [{"name": "bad", "command": "exit 3"}, {"name": "ok", "command": "true"}])
+            git(root, "add", "."); git(root, "commit", "-qm", "init")
+            run_cli("gate", "--root", str(root))
+            self.assertEqual(gate.freshness(root)["state"], "failed")
+            code, payload = run_cli("gate", "--only", "ok", "--root", str(root))
+            self.assertIsNone(payload.get("recorded"))           # 只跑部分检查不算完整验证
+            self.assertEqual(gate.freshness(root)["state"], "failed")
+
+    def test_close_refuses_stale_evidence(self):
+        from wskill import delivery
+        with TempRepo() as root:
+            gate_config(root, [{"name": "ok", "command": "true"}])
+            write(root, "a.py", "x = 1\n")
+            git(root, "add", "."); git(root, "commit", "-qm", "init")
+            run_cli("gate", "--root", str(root))
+            name = delivery.create(root, "fresh-close", {"title": "t", "kind": "bugfix"})["name"]
+            delivery.update(root, name, {"summary": "修好了"})
+            self.assertEqual(gate.freshness(root)["state"], "fresh")   # 交付笔记不算代码改动
+            write(root, "a.py", "x = 2\n")
+            with self.assertRaises(delivery.DeliveryError) as ctx:
+                delivery.close(root, name)
+            self.assertIn("stale", str(ctx.exception))
+            run_cli("gate", "--root", str(root))
+            self.assertEqual(delivery.close(root, name)["status"], "closed")

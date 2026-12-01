@@ -143,8 +143,15 @@ def close(root: Path, name: str) -> dict[str, Any]:
         state = json.loads(flow_path.read_text(encoding="utf-8"))
         if state.get("current") is not None:
             missing.append(f"工作流还在 {state['current']} 阶段；走完 wskill flow advance 再收口")
+    from wskill import gate  # 局部导入，避免循环依赖
+
+    evidence = gate.freshness(root)
+    if evidence["state"] in ("failed", "stale"):
+        missing.append(f"门禁证据不覆盖当前代码（{evidence['state']}）：{evidence['reason']}")
     if missing:
         raise DeliveryError("INCOMPLETE", "\n".join(f"- {item}" for item in missing))
+    if evidence["state"] == "none":
+        manifest.setdefault("findings", []).append("收口时没有门禁记录：完成证据只来自人工说明")
     manifest["status"] = "closed"
     manifest["closed_at"] = _now()
     manifest["updated_at"] = manifest["closed_at"]

@@ -39,7 +39,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from wskill.common import Diagnostic, run_git
+from wskill.common import Diagnostic, ensure_dir, run_git
 
 KINDS = ("unit", "e2e", "metric", "static", "soft")
 DEFAULT_TIMEOUT = 600
@@ -234,6 +234,69 @@ def run_check(check: Check, root: Path, base: str | None) -> Result:
         return Result(check.name, check.kind, "passed", seconds, "", command, exit_code=0)
     return Result(check.name, check.kind, "failed", seconds, f"退出码 {completed.returncode}",
                   command, output[-TAIL_LINES:], completed.returncode)
+
+
+RECORD_PATH = ".wskill/last-gate.local.json"
+SNAPSHOT_EXCLUDE = (RECORD_PATH, "deliveries/")  # 门禁记录与交付笔记不算代码改动
+
+
+def worktree_snapshot(root: Path) -> dict[str, Any] | None:
+    """当前工作区的快照：HEAD + 未提交改动（含未跟踪文件内容）的指纹。不是 Git 仓库时返回 None。
+
+    用来回答「门禁验证的是不是现在这份代码」：提交、改文件、新增文件都会改变指纹；
+    被 .gitignore 忽略的文件不参与；门禁记录和 deliveries/ 下的交付笔记无论是否被忽略都不参与。
+    """
+    import hashlib
+
+    try:
+        run_git(root, ["rev-parse", "--is-inside-work-tree"])
+    except RuntimeError:
+        return None
+    head = run_git(root, ["rev-parse", "--verify", "-q", "HEAD"], check=False).strip() or None
+    digest = hashlib.sha256()
+    digest.update((head or "no-head").encode())
+    diff_args = ["diff", "HEAD", "--binary"] if head else ["diff", "--cached", "--binary"]
+    digest.update(run_git(root, diff_args, check=False).encode("utf-8", "surrogateescape"))
+    untracked = run_git(root, ["ls-files", "--others", "--exclude-standard", "-z"], check=False)
+    for rel in sorted(item for item in untracked.split("\0") if item and not item.startswith(SNAPSHOT_EXCLUDE)):
+        path = root / rel
+        digest.update(rel.encode())
+        if path.is_file():
+            digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return {"head": head, "fingerprint": digest.hexdigest()[:16]}
+
+
+def record(root: Path, report: dict[str, Any]) -> dict[str, Any] | None:
+    """把一次真实执行（非 dry-run）的门禁结论和它验证的快照写到本地记录。"""
+    snapshot = worktree_snapshot(root)
+    if snapshot is None or report.get("verdict") not in ("passed", "failed"):
+        return None
+    from datetime import datetime, timezone
+
+    entry = {"verdict": report["verdict"], "scope": report.get("scope"), **snapshot,
+             "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    path = root / RECORD_PATH
+    ensure_dir(path.parent)
+    path.write_text(json.dumps(entry, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return entry
+
+
+def freshness(root: Path) -> dict[str, Any]:
+    """门禁证据是否覆盖当前代码：none（没跑过）/ failed / stale（之后又改过）/ fresh。"""
+    path = root / RECORD_PATH
+    if not path.is_file():
+        return {"state": "none", "reason": "还没有门禁记录：先跑 wskill gate"}
+    try:
+        entry = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"state": "none", "reason": f"门禁记录读不了：{RECORD_PATH}"}
+    current = worktree_snapshot(root)
+    if entry.get("verdict") != "passed":
+        return {"state": "failed", "record": entry, "reason": "最近一次门禁没通过"}
+    if current is None or current.get("fingerprint") != entry.get("fingerprint"):
+        return {"state": "stale", "record": entry, "current": current,
+                "reason": "门禁验证之后代码又改过（提交、修改或新增了文件）：重跑 wskill gate"}
+    return {"state": "fresh", "record": entry}
 
 
 def run(root: Path, base: str | None = None, force_all: bool = False, only: list[str] | None = None,
