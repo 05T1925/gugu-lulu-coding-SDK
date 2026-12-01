@@ -139,7 +139,8 @@ wskill list --all            # 看每份物料装没装、可见性
 
 ## 演进
 
-- 先手动和 Agent 一起把事情完整做通一遍，再沉淀成 Skill；没跑通过的流程写成 Skill 只是在固化猜测
+- 先手动和 Agent 一起把事情完整做通一遍，再沉淀成 Skill；没跑通过的流程写成 Skill 只是在固化猜测。
+  要给别人长期用的 Skill，按 [references/skill-lifecycle.md](references/skill-lifecycle.md) 的准入、五段自检、四阶段和版本规则走
 - 不触发：改 description，补触发信号
 - 触发错了：在 description 里写清边界
 - 太长：拆进 references；两份讲同一件事就合并。**按字节算**：有的宿主加载器有约 16 KiB 上限，

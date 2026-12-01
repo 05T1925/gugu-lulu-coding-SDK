@@ -97,9 +97,47 @@ class FlowTest(unittest.TestCase):
                     with self.assertRaises(delivery.DeliveryError) as ctx:
                         delivery.close(root, name)
                     self.assertIn("工作流还在", str(ctx.exception))
-                result = flow.advance(root, name)
+                if stage in flow.human_gates(root, "bugfix"):
+                    with self.assertRaises(delivery.DeliveryError) as ctx:
+                        flow.advance(root, name)
+                    self.assertEqual(ctx.exception.code, "HUMAN_GATE")
+                    with self.assertRaises(delivery.DeliveryError):
+                        flow.advance(root, name, approved_by="   ")
+                    result = flow.advance(root, name, approved_by="用户A")
+                else:
+                    result = flow.advance(root, name)
             self.assertIsNone(result["state"]["current"])
             self.assertEqual(delivery.close(root, name)["status"], "closed")
+            records = flow.history(root, name)
+            self.assertEqual([r["stage"] for r in records], stages)
+            gated = [r for r in records if r["gate"]]
+            self.assertEqual([(r["stage"], r["approved_by"]) for r in gated], [("fix", "用户A")])
+            self.assertTrue(all(r["approved_by"] is None for r in records if not r["gate"]))
+
+    def test_human_gate_via_cli(self):
+        with TempRepo(git_init=False) as root:
+            (root / ".wskill").mkdir()
+            name = delivery.create(root, "gate-cli", {"title": "门禁", "kind": "bugfix"})["name"]
+            flow.start(root, name, "bugfix")
+
+            def fill() -> None:
+                path = flow.status(root, name)["file"]
+                text = open(path, encoding="utf-8").read().replace(flow.PLACEHOLDER, "已写")
+                open(path, "w", encoding="utf-8").write(text)
+
+            for _ in range(2):  # reproduce、locate 不是门禁
+                fill()
+                flow.advance(root, name)
+            fill()
+            code, payload = run_cli("flow", "status", name, "--root", str(root))
+            self.assertEqual(code, 0)
+            self.assertEqual(payload["current"], "fix")
+            self.assertIn("fix", payload["human_gates"])
+            code, payload = run_cli("flow", "advance", name, "--root", str(root))
+            self.assertEqual((code, payload["error"]["code"]), (1, "HUMAN_GATE"))
+            code, payload = run_cli("flow", "advance", name, "--root", str(root), "--approved-by", "用户A")
+            self.assertEqual(code, 0)
+            self.assertEqual(flow.status(root, name)["current"], "regression")
 
     def test_unknown_workflow_and_missing_flow(self):
         with TempRepo(git_init=False) as root:

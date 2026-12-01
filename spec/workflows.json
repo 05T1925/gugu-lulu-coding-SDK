@@ -10,7 +10,11 @@
         "implement": "实际改动摘要、偏离设计的地方及原因",
         "verify": "实际跑过的命令与结果、没验证的范围与原因、自审结论",
         "closeout": "交付摘要、MR/产物链接、遗留风险、要沉淀的经验"
-      }
+      },
+      "human_gates": [
+        "design",
+        "verify"
+      ]
     },
     "bugfix": {
       "title": "修 Bug",
@@ -20,7 +24,10 @@
         "fix": "针对根因的改动；先有失败测试再修",
         "regression": "原问题和相邻风险的回归结果",
         "closeout": "根因、修复点、验证结果、遗留风险、要沉淀的经验"
-      }
+      },
+      "human_gates": [
+        "fix"
+      ]
     },
     "refactor": {
       "title": "重构",
@@ -30,7 +37,10 @@
         "implement": "按步改动，每步保持测试绿",
         "verify": "行为等价证据、删除了什么",
         "closeout": "结果摘要、遗留项"
-      }
+      },
+      "human_gates": [
+        "design"
+      ]
     },
     "research": {
       "title": "调研",
@@ -50,7 +60,11 @@
         "orchestrate": "多步编排（phase/agent/parallel/subflow）、稳定 step id、checkpoint 续跑",
         "verify": "每个上限一条测试；断线重放、崩溃续跑、工具超时、结构化输出失败各一条",
         "closeout": "能力边界与未验证项、成本与延迟、遗留风险、要沉淀的经验"
-      }
+      },
+      "human_gates": [
+        "contract",
+        "verify"
+      ]
     },
     "incident": {
       "title": "线上问题",

@@ -80,11 +80,12 @@ wskill delivery list|show|create|update|close ...
 wskill flow start 名字 --workflow feature|bugfix|refactor|research|incident
 wskill flow status 名字
 wskill flow advance 名字                     # 阶段文件还有「（待填写）」就拒绝
+wskill flow advance 名字 --approved-by 用户  # 人工门禁阶段必须带放行人
 echo '{"type":"review","subject":"...","action":"pass","reason":"...","evidence":[...]}' | wskill decide 名字
 wskill decisions 名字
 ```
 
-工作流定义在 `spec/workflows.json`。决策 type：design / review / test-judgment / root-cause / scope / authorize / risk-accept / other；action：accept / reject / rollback / skip / pass / block / fix / defer / escalate。
+工作流定义在 `spec/workflows.json`；`human_gates` 列出的阶段是人工门禁（默认：feature 的 design/verify、bugfix 的 fix、refactor 的 design、agent-build 的 contract/verify），推进时没有 `--approved-by` 就报 `HUMAN_GATE`。放行人必须是明确同意的用户，Agent 不得自己填。每次推进追加到交付目录的 `flow-history.jsonl`。决策 type：design / review / test-judgment / root-cause / scope / authorize / risk-accept / other；action：accept / reject / rollback / skip / pass / block / fix / defer / escalate。
 
 ## init / install
 

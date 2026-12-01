@@ -57,6 +57,10 @@ wskill flow advance 2026-11-30-order-refund                     # 阶段文件�
 
 每个阶段在交付目录生成 `stages/NN-<阶段>.md`，列出这一阶段要写清的事实；还有「（待填写）」就不让推进，也不让收口。写不了的项写明原因。
 
+设计、修复、验收这类高风险阶段是**人工门禁**（`wskill flow status` 会提示）：把阶段文件给用户看，
+用户明确同意后才 `wskill flow advance <名字> --approved-by <用户>`。Agent 不能自己填放行人；
+「继续」「好的」这类含糊回复不算对门禁的同意。
+
 ## 关键判断进决策账本
 
 审查结论、根因认定、范围取舍、风险接受这类判断，追加到交付的 `decisions.jsonl`（只追加，纠正用 supersedes）：

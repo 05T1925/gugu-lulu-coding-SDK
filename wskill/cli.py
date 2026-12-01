@@ -22,7 +22,7 @@
 留痕::
 
     wskill delivery list|create|update|show|close         交付记录
-    wskill flow start|status|advance 名字 [--workflow W]   阶段状态机
+    wskill flow start|status|advance 名字 [--workflow W] [--approved-by 人]   阶段状态机（人工门禁阶段要放行人）
     wskill decide 名字 < decision.json / wskill decisions 名字   决策账本
     wskill lesson new|list                                 经验卡片
     wskill fingerprint < plan.json / wskill redact < data  计划指纹、脱敏
@@ -480,10 +480,14 @@ def cmd_flow(args: argparse.Namespace) -> int:
             lines = [f"已绑定 {args.workflow}：{' → '.join(result['state']['stages'])}", f"先写：{result['file']}"]
         elif args.action == "status":
             result = flow.status(root, args.name)
+            gates = flow.human_gates(root, result["workflow"])
+            result["human_gates"] = gates
             lines = [f"{result['workflow']}：已完成 {result['completed'] or '无'}；当前 {result['current']}；"
                      f"下一步 {result['next']}", f"阶段文件：{result['file']}（{'已填' if result['filled'] else '未填完'}）"]
+            if result["current"] in gates:
+                lines.append("当前阶段是人工门禁：推进要用户明确同意，并用 --approved-by <用户>")
         else:
-            result = flow.advance(root, args.name)
+            result = flow.advance(root, args.name, args.approved_by)
             lines = [f"已推进；现在是 {result['state']['current'] or '全部完成'}"] + \
                     ([f"写：{result['file']}"] if result["file"] else ["可以 wskill delivery close 收口了（先问用户）"])
     except delivery.DeliveryError as error:
@@ -663,6 +667,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("action", choices=("start", "status", "advance"))
     p.add_argument("name")
     p.add_argument("--workflow")
+    p.add_argument("--approved-by", dest="approved_by", help="人工门禁阶段推进时必填：明确放行的用户")
     p.set_defaults(func=cmd_flow)
 
     p = add("decide", "往交付的决策账本追加一条（stdin JSON）")

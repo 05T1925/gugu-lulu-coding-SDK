@@ -35,14 +35,14 @@ wskill（Python）                        loom（Node，runtime/）
 
 | 包 | 内容 | 默认 |
 |---|---|---|
-| `core` | `dev-loop` 总入口、`verify-gate`、`git-hygiene`、`safe-ops`、`safe-batch-cleanup`（会自动删数据的维护任务）、`diff-driven-self-test`（从 diff 出发的接口自测）、`self-review`、`debug-investigate`、`acceptance-matrix`、`delivery-log`、`experience-capture`；规则：红线、用证据说完成、不覆盖他人工作、不外泄、单一事实源、过程不拦人、最小必要改动、问题闭环四件事；防御性模式 | 装 |
+| `core` | `dev-loop` 总入口、`verify-gate`、`git-hygiene`、`safe-ops`、`safe-batch-cleanup`（会自动删数据的维护任务）、`diff-driven-self-test`（从 diff 出发的接口自测）、`self-review`、`debug-investigate`、`acceptance-matrix`、`delivery-log`、`experience-capture`；规则：红线、用证据说完成、不覆盖他人工作、不外泄、单一事实源、过程不拦人、最小必要改动、问题闭环四件事、修在根因；防御性模式 | 装 |
 | `methods` | `brainstorm`、`write-plan`、`tdd`、`systematic-debugging`、`dual-review`、`find-simplifications` | 装 |
-| `harness-dev` | `skill-authoring`、`project-harness`、`agent-note`、`workspace-onboarding`（多仓接入与 ready/partial/blocked 自检）、`agent-session-review`（复盘 AI 编码会话找卡点）；规则模板、知识时效 | 装 |
+| `harness-dev` | `skill-authoring`、`project-harness`、`agent-note`、`workspace-onboarding`（多仓接入与 ready/partial/blocked 自检）、`agent-session-review`（复盘 AI 编码会话找卡点）、`learning-tutor`（一对一导师式学习新技术栈）；规则模板、知识时效 | 装 |
 | `backend` | 按画像选中的规则：外部调用、状态与幂等、异步一致性、数据库变更、配置与开关、可观测、报警治理、批量外部写、数据与隐私、Java 服务 | 按需 |
-| `frontend` | UI 与逻辑分层、请求与不确定状态、客户端安全 | 按需 |
+| `frontend` | UI 与逻辑分层（含生命周期清理）、请求与不确定状态、客户端安全、客户端发布安全（开关先行、契约兼容）；跨端学习路径文档 | 按需 |
 | `llm-agent` | 工具契约必须执行、Prompt 资产、模型可见即可回放、检索诚实（空结果 ≠ 不可用）、RAG 知识生命周期（含入库准入）、模型调用成本护栏（自动调用上限、提示缓存）、运行时上下文投影；`llm-evaluation`、`realtime-voice-latency`（语音延迟预算）、`agentic-rl-training`（多轮 Agent RL）、`context-window-management`（上下文与外部记忆）、`analysis-skill-architecture`（分析类 Agent 省 token 架构）、`prompt-optimization-loop`（失败样本驱动的 Prompt 调优） | 按需 |
-| `agent-runtime` | `agent-runtime-loop`、`workflow-as-code`、`progressive-skill-disclosure`、`deep-research`；规则：运行即事件日志、有界执行、schema 在边界执行、人在环不阻塞 | 按需 |
-| `agent-engineering` | `streaming-agent-gateway`（unary→stream 迁移）、`react-loop-settlement`（结算/中断语义）、`agent-replay-evaluation`（复跑评测）、`frontend-agent-layering`（五层分层）、`agent-eval-guardrails`（从零搭评测护栏）、`runtime-stability-governor`（运行时稳定性治理）；规则：evaluation-freeze-and-isolate、telemetry-honest-metrics、one-owner-layers、upstream-enum-governance、unknown-outcome-reconcile、scorer-integrity、sandbox-control-plane、action-compiler-boundary、agent-capability-grant | 按需 |
+| `agent-runtime` | `agent-runtime-loop`、`workflow-as-code`、`progressive-skill-disclosure`、`deep-research`；规则：运行即事件日志、有界执行、schema 在边界执行、人在环不阻塞；长期运行研发 Agent 的设计判断 | 按需 |
+| `agent-engineering` | `streaming-agent-gateway`（unary→stream 迁移）、`react-loop-settlement`（结算/中断语义）、`agent-replay-evaluation`（复跑评测）、`frontend-agent-layering`（五层分层）、`agent-eval-guardrails`（从零搭评测护栏）、`runtime-stability-governor`（运行时稳定性治理）；规则：evaluation-freeze-and-isolate、telemetry-honest-metrics、one-owner-layers、upstream-enum-governance、unknown-outcome-reconcile、scorer-integrity、sandbox-control-plane、action-compiler-boundary、agent-capability-grant、completion-judgment（三态完成判定） | 按需 |
 
 ### `wskill` 命令
 

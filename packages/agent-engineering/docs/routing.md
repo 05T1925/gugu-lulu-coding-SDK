@@ -45,3 +45,6 @@ metadata:
 | 复盘 AI 编码会话，决定该补知识、规则还是检查项 | Skill `agent-session-review`（harness-dev 包） |
 | 让 Agent 做接口自测、写测试 | Skill `diff-driven-self-test`（core 包）+ 经验卡 L0072 |
 | Agent 工具的错误信息怎么写 | 经验卡 L0070 + Rule `tool-contracts` |
+| 判断 Agent 任务是否真的完成、自动验收与放行 | Rule `completion-judgment` + 经验卡 L0083 |
+| 让 Agent 自动修 bug、审 AI 给的修复方案 | Rule `fix-at-root`（core 包）+ 经验卡 L0084 |
+| 给自动化 Agent 新增自主动作 | 文档 `packages/agent-runtime/docs/long-running-dev-agent.md` + 经验卡 L0091 |
