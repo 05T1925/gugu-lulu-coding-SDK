@@ -1,7 +1,7 @@
 ---
 id: protect-others-work
 level: must
-description: 执行任何会改动、移动、删除文件或 Git 状态的操作（stash、reset、clean、checkout、rebase、force push、批量删除、覆盖文件）前适用：哪些动作不能自动做，遇到不属于本任务的改动怎么办。
+description: 执行任何会改动、移动、删除文件或 Git 状态的操作（stash、reset、clean、checkout、rebase、force push、批量删除、覆盖文件）前适用：哪些动作不能自动做，遇到不属于本任务的改动怎么办，用户只要分析时不改代码。
 defaultVisibility: visible
 metadata:
   activity: [implement, submit, setup]
@@ -21,4 +21,5 @@ metadata:
 - 遇到不属于本任务的未提交改动：不回滚、不纳入提交；需要隔离就新建 worktree 或分支，在新现场继续。
 - 不批量删除（`rm -rf`、`find -delete`、`xargs rm`）。确需删除时一次一个明确路径；个人目录下的文件先移到废纸篓。
 - 写文件前确认目标路径没有别人的内容；已存在就跳过或换路径，不覆盖。
+- 用户要的是分析、定位、复盘、评估（「看看为什么」「分析一下」「先不要改」）时默认只读：不改代码和配置，不留临时日志或调试代码，不顺手修笔误；先给结论、证据和建议，等明确的修改指令（见经验卡 L0115）。
 - 选不到「不破坏」的路时，停下来问，不赌。

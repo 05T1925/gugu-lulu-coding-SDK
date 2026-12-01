@@ -1,12 +1,12 @@
 ---
 id: schema-migration
 level: must
-description: 改数据库表结构、存储格式、序列化格式或做数据迁移时读：只加不改的演进方式、可回滚、分步发布，以及不能直接改已发布迁移文件。
+description: 改数据库表结构、存储格式、序列化格式，或做数据迁移、配置迁移、旧结构到新结构的自动转换时读：只加不改的演进方式、可回滚、分步发布，不能直接改已发布迁移文件；结构转换用结构穷举与反向覆盖两把尺子审计。
 defaultVisibility: searchable
 when:
   operations: [schema-migration, change-storage-format, delete-data]
 phases: [design, implement, verify, release]
-verification: [backward-compat, rollback, data-volume]
+verification: [backward-compat, rollback, data-volume, structure-exhaustion, reverse-coverage]
 metadata:
   activity: [design, implement, release]
   platform: [server]
@@ -37,6 +37,8 @@ metadata:
 
 ## Verification
 - 新代码读旧数据、旧代码读新数据都正常；迁移在有代表性数据量的环境演练过；回滚演练过或写明为什么不能。
+- 旧结构转新结构（配置迁移、数据格式升级、字段映射）用两把尺子审计：逐层列出旧结构全部子键、值类型分布和被静默丢弃的条目数（丢弃率大于 0 必须解释）；新侧 key 全集能被旧转换精确生成，「无来源」的 key 为 0。端到端用例挑转换语义最复杂的那份，不挑最整齐的（见经验卡 L0121）。
+- 同一类编译或校验错误第二次出现时，停止逐个试错，改做全量静态校验，扫描为 0 再提交。
 
 ## Tool handoff
 - 执行迁移走 `safe-ops`；方案写成决策记录（`agent-note`）。

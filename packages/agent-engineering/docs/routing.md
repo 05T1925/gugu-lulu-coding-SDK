@@ -51,4 +51,8 @@ metadata:
 | Agent 宿主怎么保存「以后都允许」的授权 | Rule `agent-capability-grant` + 经验卡 L0104 |
 | 本机会话追踪、用量记录怎么存、能不能给模型看 | Rule `event-log-as-truth`（agent-runtime 包）+ 经验卡 L0103 |
 | 搭 Skill 分发或市场：身份、冻结、原子发布 | Skill `skill-authoring` 的 references/skill-lifecycle.md + 经验卡 L0101 |
+| Agent 总是「顺手改代码」、或自己起服务接管平台的事 | 经验卡 L0115 + Rule `protect-others-work`（core 包） |
+| 让 Agent 迭代 Skill 或 Prompt，怎么防它改评测标准 | Skill `prompt-optimization-loop`（llm-agent 包）的「改进者不碰评判标准」 |
+| Agent 只读了长文档或输出的一部分就下结论 | 经验卡 L0120 + Rule `evidence-before-done` 第 7 条 |
+| 给 Agent 积累的经验越来越多、开始误导它 | 经验卡 L0119 + Skill `experience-capture` 的「修剪」 |
 | 给自动化 Agent 新增自主动作 | 文档 `packages/agent-runtime/docs/long-running-dev-agent.md` + 经验卡 L0091 |
