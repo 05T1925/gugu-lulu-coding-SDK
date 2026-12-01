@@ -73,7 +73,7 @@ wskill gate [--base REF] [--all] [--only 名]... [--dry-run] [--config 路径]
 
 配置与选择规则见 `packages/core/skills/verify-gate/references/gate-config.md`。
 
-完整执行（非 `--dry-run`、非 `--only`）后，结论和它验证的快照（HEAD + 未提交改动与未跟踪文件的指纹，门禁记录和 `deliveries/` 不计入）写到 `.wskill/last-gate.local.json`（不进 Git）。`wskill gate --fresh` 不跑检查，只报证据状态：`none`（没跑过）、`failed`、`stale`（验证之后又提交、修改或新增了文件）、`fresh`，只有 `fresh` 退出码为 0。`wskill delivery close` 遇到 `failed` 或 `stale` 拒绝收口；没有记录时照常收口，并在交付记录里写一条 finding。库函数：`gate.worktree_snapshot`、`gate.record`、`gate.freshness`。
+完整执行（非 `--dry-run`、非 `--only`）后，结论和它验证的快照（用临时索引把整个工作区——含未跟踪文件——写成 Git 树后的树哈希；门禁记录和 `deliveries/` 不计入，不动真实暂存区）写到 `.wskill/last-gate.local.json`（不进 Git）。`wskill gate --fresh` 不跑检查，只报证据状态：`none`（没跑过）、`failed`、`stale`（验证之后内容又改了：修改、新增或删除文件；把验证过的内容原样提交不算改动）、`fresh`，只有 `fresh` 退出码为 0。`wskill delivery close` 遇到 `failed` 或 `stale` 拒绝收口；没有记录时照常收口，并在交付记录里写一条 finding。库函数：`gate.worktree_snapshot`、`gate.record`、`gate.freshness`。
 
 ## 交付、阶段、决策
 

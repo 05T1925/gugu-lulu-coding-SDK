@@ -120,6 +120,8 @@ class FreshnessTest(unittest.TestCase):
             run_cli("gate", "--root", str(root))
             code, payload = run_cli("gate", "--fresh", "--root", str(root))
             self.assertEqual((code, payload["state"]), (0, "fresh"))
+            git(root, "add", "-A"); git(root, "commit", "-qm", "same content")  # 原样提交验证过的内容，证据仍有效
+            self.assertEqual(gate.freshness(root)["state"], "fresh")
             write(root, "new.py", "y = 1\n")                     # 新增未跟踪文件也算改动
             self.assertEqual(gate.freshness(root)["state"], "stale")
 
@@ -149,3 +151,15 @@ class FreshnessTest(unittest.TestCase):
             self.assertIn("stale", str(ctx.exception))
             run_cli("gate", "--root", str(root))
             self.assertEqual(delivery.close(root, name)["status"], "closed")
+
+    def test_snapshot_with_gitignore(self):
+        with TempRepo() as root:
+            gate_config(root, [{"name": "ok", "command": "true"}])
+            write(root, ".gitignore", ".wskill/*.local.json\ndeliveries/\n")
+            write(root, "a.py", "x = 1\n")
+            git(root, "add", "."); git(root, "commit", "-qm", "init")
+            run_cli("gate", "--root", str(root))
+            snapshot = gate.worktree_snapshot(root)
+            self.assertTrue(snapshot["fingerprint"], snapshot)
+            git(root, "add", "-A")                                 # 只是暂存，内容没变
+            self.assertEqual(gate.freshness(root)["state"], "fresh")

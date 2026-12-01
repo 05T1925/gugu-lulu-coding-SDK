@@ -23,4 +23,4 @@ source: 实习中的思考与整理（一个跨端转写工作台的控制器 Sk
 
 ## 怎么用
 
-- `wskill gate` 现在会记录验证的快照（HEAD + 未提交改动指纹），`wskill gate --fresh` 查证据是否还新鲜，`wskill delivery close` 遇到失败或过期的门禁拒绝收口。
+- `wskill gate` 现在会记录验证的快照（整个工作区内容的 Git 树哈希，原样提交不改变它），`wskill gate --fresh` 查证据是否还新鲜，`wskill delivery close` 遇到失败或过期的门禁拒绝收口。

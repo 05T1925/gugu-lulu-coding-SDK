@@ -237,33 +237,37 @@ def run_check(check: Check, root: Path, base: str | None) -> Result:
 
 
 RECORD_PATH = ".wskill/last-gate.local.json"
-SNAPSHOT_EXCLUDE = (RECORD_PATH, "deliveries/")  # 门禁记录与交付笔记不算代码改动
+SNAPSHOT_EXCLUDE = (RECORD_PATH, "deliveries")  # 门禁记录与交付笔记不算代码改动
 
 
 def worktree_snapshot(root: Path) -> dict[str, Any] | None:
-    """当前工作区的快照：HEAD + 未提交改动（含未跟踪文件内容）的指纹。不是 Git 仓库时返回 None。
+    """当前工作区内容的快照：用临时索引把工作区（含未跟踪文件）写成一棵 Git 树，取树哈希。不是 Git 仓库时返回 None。
 
-    用来回答「门禁验证的是不是现在这份代码」：提交、改文件、新增文件都会改变指纹；
-    被 .gitignore 忽略的文件不参与；门禁记录和 deliveries/ 下的交付笔记无论是否被忽略都不参与。
+    用来回答「门禁验证的是不是现在这份代码」：改文件、新增或删除文件都会改变树哈希；
+    把验证过的内容原样提交，树哈希不变，证据仍然有效。被 .gitignore 忽略的文件不参与；
+    门禁记录和 deliveries/ 下的交付笔记无论是否被忽略都不参与。不改动真实的暂存区。
     """
-    import hashlib
+    import tempfile
 
     try:
         run_git(root, ["rev-parse", "--is-inside-work-tree"])
     except RuntimeError:
         return None
     head = run_git(root, ["rev-parse", "--verify", "-q", "HEAD"], check=False).strip() or None
-    digest = hashlib.sha256()
-    digest.update((head or "no-head").encode())
-    diff_args = ["diff", "HEAD", "--binary"] if head else ["diff", "--cached", "--binary"]
-    digest.update(run_git(root, diff_args, check=False).encode("utf-8", "surrogateescape"))
-    untracked = run_git(root, ["ls-files", "--others", "--exclude-standard", "-z"], check=False)
-    for rel in sorted(item for item in untracked.split("\0") if item and not item.startswith(SNAPSHOT_EXCLUDE)):
-        path = root / rel
-        digest.update(rel.encode())
-        if path.is_file():
-            digest.update(hashlib.sha256(path.read_bytes()).digest())
-    return {"head": head, "fingerprint": digest.hexdigest()[:16]}
+    with tempfile.TemporaryDirectory() as tmp:
+        env = {**os.environ, "GIT_INDEX_FILE": os.path.join(tmp, "index")}
+        steps = ([["read-tree", "HEAD"]] if head else []) + [
+            ["add", "-A", "--", "."],  # 被 .gitignore 忽略的文件 git 自己会跳过；排除项由下一步统一剔除
+            ["rm", "-r", "-q", "--cached", "--ignore-unmatch", "--", *SNAPSHOT_EXCLUDE],  # HEAD 里已提交的也剔除
+            ["write-tree"],
+        ]
+        out = ""
+        for args in steps:
+            done = subprocess.run(["git", *args], cwd=root, env=env, capture_output=True, text=True, check=False)
+            if done.returncode != 0:
+                return {"head": head, "fingerprint": None, "error": done.stderr.strip()[:200]}
+            out = done.stdout
+    return {"head": head, "fingerprint": out.strip()}
 
 
 def record(root: Path, report: dict[str, Any]) -> dict[str, Any] | None:
@@ -290,12 +294,16 @@ def freshness(root: Path) -> dict[str, Any]:
         entry = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {"state": "none", "reason": f"门禁记录读不了：{RECORD_PATH}"}
+    if not entry.get("fingerprint"):
+        return {"state": "none", "record": entry, "reason": "门禁记录里没有可用的快照指纹：重跑 wskill gate"}
     current = worktree_snapshot(root)
     if entry.get("verdict") != "passed":
         return {"state": "failed", "record": entry, "reason": "最近一次门禁没通过"}
-    if current is None or current.get("fingerprint") != entry.get("fingerprint"):
+    if current is None or not current.get("fingerprint"):
+        return {"state": "none", "record": entry, "reason": f"算不出当前快照：{(current or {}).get('error', '不是 Git 仓库')}"}
+    if current.get("fingerprint") != entry.get("fingerprint"):
         return {"state": "stale", "record": entry, "current": current,
-                "reason": "门禁验证之后代码又改过（提交、修改或新增了文件）：重跑 wskill gate"}
+                "reason": "门禁验证之后代码内容又改过（修改、新增或删除了文件）：重跑 wskill gate"}
     return {"state": "fresh", "record": entry}
 
 
