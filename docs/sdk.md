@@ -44,7 +44,7 @@ wskill scene list | apply 标识 [--dry-run|--yes] | save 标识 --name 名 [--f
 | 级别 | 检查 |
 |---|---|
 | error | 头部能否解析；Skill name 格式且与目录同名；description 必填且 ≤1024 字；metadata 六维齐全、取值在词表里、any 单独写、purpose 不用 any、general 单独写；Rule 的 id/level/when 格式；defaultVisibility 取值；相对链接存在；Skill 名 / Rule id 全局唯一；package-info 字段；偏好声明（boolean/enum，enum ≥2 个选项且 default 是选项之一）；`wskill.config.json` 的选择格式 |
-| warning | description 少于 20 字；正文超过 500 行；跨出 Skill 目录或跨包的 `../` 链接；只许手动调用却没有 `agents/openai.yaml`；包说明超过 60 行；配置里引用了不存在的包 |
+| warning | description 少于 20 字；正文超过 500 行；SKILL.md 超过 16384 字节（`SKILL_TOO_LARGE`，有的宿主加载器按字节截断或拒载）；跨出 Skill 目录或跨包的 `../` 链接；只许手动调用却没有 `agents/openai.yaml`；包说明超过 60 行；配置里引用了不存在的包 |
 
 个人层位置：`$WSKILL_HOME/personal.json`，默认 `~/.wskill/personal.json`（权限 0600）。
 
@@ -94,6 +94,8 @@ wskill install [--host claude,codex,agents,workbuddy] [--only 名]... [--bin] [-
 ```
 
 install 把本仓**投影出来的** `.agents/skills/*` 软链到各宿主目录；取消选择后再 `install --apply` 会清掉不再投影的、指向本仓的软链。宿主目录可用 `WSKILL_HOST_CLAUDE` 等环境变量覆盖。
+
+宿主里已有同名 Skill 时报 `conflict` 并跳过，不覆盖；同时按目录内容指纹（相对路径 + 逐文件 SHA-256，忽略点文件）给出 `same_content`：`true` 表示副本与本仓一致，可删掉改用软链；`false` 多半是旧版或别人的同名 Skill。库函数 `install.tree_digest(目录)` 可单独用来核对多个安装入口是否为同一产物。
 
 ## evidence（库）
 

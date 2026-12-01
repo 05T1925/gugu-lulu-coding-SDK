@@ -27,12 +27,12 @@ packages/<包>/ (源文件，进 Git)                  个人选择 ~/.wskill/pe
 
 | 包 | 内容 | 默认 |
 |---|---|---|
-| `core` | dev-loop、verify-gate、git-hygiene、safe-ops、safe-batch-cleanup、self-review、debug-investigate、delivery-log、experience-capture、acceptance-matrix；红线、最小必要改动等 7 条规则；防御性模式 | 装 |
+| `core` | dev-loop、verify-gate、git-hygiene、safe-ops、safe-batch-cleanup、diff-driven-self-test、self-review、debug-investigate、delivery-log、experience-capture、acceptance-matrix；红线、最小必要改动、问题闭环等 8 条规则；防御性模式 | 装 |
 | `methods` | brainstorm、write-plan、tdd、systematic-debugging、dual-review、find-simplifications | 装 |
-| `harness-dev` | skill-authoring、project-harness、agent-note、workspace-onboarding；规则模板、知识时效 | 装 |
-| `backend` | 外部调用、状态与幂等、异步一致性、数据库变更、配置与开关、可观测、数据与隐私、Java 服务（按画像选中） | 按需 |
+| `harness-dev` | skill-authoring、project-harness、agent-note、workspace-onboarding、agent-session-review；规则模板、知识时效 | 装 |
+| `backend` | 外部调用、状态与幂等、异步一致性、数据库变更、配置与开关、可观测、报警治理、批量外部写、数据与隐私、Java 服务（按画像选中） | 按需 |
 | `frontend` | UI 与逻辑分层、请求与不确定状态、客户端安全 | 按需 |
-| `llm-agent` | 工具契约必须执行、Prompt 资产、模型可见即可回放、检索诚实、RAG 知识生命周期、模型调用成本护栏；llm-evaluation、agentic-rl-training、context-window-management、analysis-skill-architecture | 按需 |
+| `llm-agent` | 工具契约必须执行、Prompt 资产、模型可见即可回放、检索诚实、RAG 知识生命周期、模型调用成本护栏、运行时上下文投影；llm-evaluation、agentic-rl-training、context-window-management、analysis-skill-architecture、prompt-optimization-loop | 按需 |
 | `agent-runtime` | 主循环、代码化编排、渐进式 Skill、深度调研；运行即事件日志、有界执行、schema 在边界执行、人在环不阻塞 | 按需 |
 | `agent-engineering` | 流式网关迁移、ReAct Loop 结算/中断、复跑评测冻结与隔离、指标口径（分母/未知/分位）、前端五层分层、评测护栏、运行时稳定性治理；结果未知对账、评分器完整性、沙箱控制面、Agent 动作边界、能力装配失败即关闭等规则 | 按需 |
 

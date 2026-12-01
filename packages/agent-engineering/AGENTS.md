@@ -9,34 +9,19 @@
 | `agent-runtime` | 运行时 SDK 的做法：事件日志、有界执行、schema 在边界、代码化编排、调研 | 写/用运行时 |
 | **`agent-engineering`** | **服务化与工程落地**：流式网关迁移、Loop 语义、复跑评测、评测护栏、指标口径、可观测性、稳定性治理、沙箱、动作边界、前端分层 | 把 agent 接入真实服务、做回归、搭看板、拆 UI |
 
-## 路由：我要做 X → 读哪个
+## 路由：常用入口
 
 | 我要做… | 读 |
 |---|---|
-| 把 Java/Python 里直接调 LLM 改成独立 agent 服务（unary → 流式） | Skill `streaming-agent-gateway` |
-| 设计或审查一个工具循环的提交/重试/中断语义 | Skill `react-loop-settlement` |
-| 给一条对话链路做「新版本 vs 老版本」回归评测 | Skill `agent-replay-evaluation` + Rule `evaluation-freeze-and-isolate` |
-| 给 agent 服务加指标、看板、埋点 | Rule `telemetry-honest-metrics` |
-| 拆一个 RN/前端 AI 页面，让 UI 不碰 store/bridge | Skill `frontend-agent-layering` + Rule `one-owner-layers` |
-| 让每次 agent 运行都能事后复盘（trace、终态、重试关系） | 经验卡 L0021–L0023、L0030 |
-| 上游服务加一个枚举，下游要改十几处 | Rule `upstream-enum-governance` + 经验卡 L0035 |
-| 给一个业务 Agent 从零搭评测护栏、做上线准出 | Skill `agent-eval-guardrails` + Rule `scorer-integrity` |
-| 写评分器、LLM 裁判、轨迹规则或 RL reward | Rule `scorer-integrity` + 经验卡 L0042 |
-| Agent 工具要调不能重复执行的外部写操作、做中断恢复 | Rule `unknown-outcome-reconcile` + 经验卡 L0044 |
-| 给 Agent 接 Shell/文件/脚本沙箱 | Rule `sandbox-control-plane` |
-| 多租户运行时的限流、熔断、看门狗、探活 | Skill `runtime-stability-governor` + 经验卡 L0039–L0041 |
-| 让 Agent 改业务状态（建任务、扣额度、推审、改配置、宣布完成） | Rule `action-compiler-boundary` + 经验卡 L0048 |
-| 有计费/配额的 Agent 平台：积分预留结算、取消、多租户准入 | 经验卡 L0049 + Rule `unknown-outcome-reconcile` |
-| 多实例 Agent 服务的会话单写、终态事件、先提交再派发 | 经验卡 L0050 + Skill `react-loop-settlement` |
-| 流式接口的续接、去重、断线补洞 | Skill `streaming-agent-gateway` + 经验卡 L0054 |
-| 写「没调用 X」「没出现 Y」这类否定断言 | Rule `scorer-integrity` + 经验卡 L0052 |
-| 意图模型分流、配置化路由、新旧实例混跑的配置变更 | 经验卡 L0055、L0051 |
-| 长会话的上下文压缩、外部记忆、业务多轮焦点 | Skill `context-window-management`（llm-agent 包）+ 经验卡 L0047 |
-| 给 Skill / 专家子 Agent / 工作流做能力装配、发现与委派 | Rule `agent-capability-grant` + 经验卡 L0061 |
-| 自动调用模型的任务、提示缓存、token 账单 | Rule `llm-cost-guard`（llm-agent 包）+ 经验卡 L0058–L0060 |
-| 取数 + 判断 + 结论类的分析 Agent，单对象改批量 | Skill `analysis-skill-architecture`（llm-agent 包）+ 经验卡 L0060 |
-| 多层超时、人工确认窗口、子 Agent 共享期限 | 经验卡 L0062 + Rule `bounded-execution` |
-| 判断某次 harness 改动到底有没有用 | Skill `agent-eval-guardrails` + 经验卡 L0066 |
+| 把直接调 LLM 改成独立 agent 服务（unary → 流式） | Skill `streaming-agent-gateway` |
+| 设计或审查工具循环的提交/重试/中断语义 | Skill `react-loop-settlement` |
+| 给业务 Agent 搭评测护栏、判断 harness 改动有没有用 | Skill `agent-eval-guardrails` + Rule `scorer-integrity` |
+| 工具要调不能重复执行的外部写操作 | Rule `unknown-outcome-reconcile` |
+| 让 Agent 改业务状态 / 做能力装配与委派 | Rule `action-compiler-boundary`、Rule `agent-capability-grant` |
+| 自动调用模型、提示缓存、动态上下文注入 | Rule `llm-cost-guard`、Rule `runtime-context-projection`（llm-agent 包） |
+
+其余 30 条路由（复跑评测、指标口径、沙箱、稳定性治理、分析 Agent、Prompt 调优、会话复盘、自测等）
+见本包文档 `packages/agent-engineering/docs/routing.md`。
 
 ## 六条硬规则
 

@@ -50,6 +50,20 @@ class LibraryTest(unittest.TestCase):
                     self.assertIn(code, found)
                     self.assertFalse(library.find("skill", "beta", name).valid)
 
+    def test_skill_byte_size_warning(self):
+        with TempRepo(git_init=False) as root:
+            fixture.build(root)
+            # 200 行中文：行数远低于 500 行上限，字节数却超过 16 KiB
+            heavy = "".join("这一行是用来撑大体积的中文说明文字，三十个字左右一行。\n" for _ in range(200))
+            write(root, "packages/alpha/skills/heavy/SKILL.md", fixture.skill("heavy", body=heavy))
+            library = materials.load_library(root)
+            found = [d for d in library.diagnostics if "/heavy/" in d.path]
+            self.assertEqual([d.code for d in found], ["SKILL_TOO_LARGE"])
+            self.assertEqual(found[0].level, "warning")
+            self.assertTrue(library.find("skill", "alpha", "heavy").valid)
+            small = [d for d in library.diagnostics if d.path.startswith("packages/alpha/skills/one/")]
+            self.assertEqual(small, [])
+
     def test_package_and_preference_validation(self):
         with TempRepo(git_init=False) as root:
             fixture.build(root)

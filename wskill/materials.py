@@ -36,6 +36,9 @@ LINK_RE = re.compile(r"\[[^\]\n]*\]\(\s*<?([^)\s>]+)>?(?:\s+[^)]*)?\)")
 DESC_MAX = 1024
 DESC_SOFT_MIN = 20
 BODY_SOFT_LIMIT = 500
+# 一些宿主的 Skill 加载器按字节截断或直接拒载（实测见过 16 KiB 上限）。中文一字 3 字节，
+# 500 行中文远超这个数，所以行数上限拦不住，要单独按字节提示。
+SKILL_BYTES_SOFT_LIMIT = 16384
 RULE_LEVELS = ("must", "should")
 VISIBILITIES = ("visible", "searchable", "hidden")
 LESSON_KINDS = ("pattern", "pitfall", "rule", "tool", "decision")
@@ -275,6 +278,11 @@ def check_skill(skill_dir: Path, root: Path, tags: Tags, package: str | None = N
                                 "只许手动调用的 Skill，Codex 还要 agents/openai.yaml 写 "
                                 "policy.allow_implicit_invocation: false", level="warning"))
     _check_body(body, body_line, skill_md, root, diags, skill_dir=skill_dir, package_dir=package_dir)
+    size = skill_md.stat().st_size
+    if size > SKILL_BYTES_SOFT_LIMIT:
+        diags.append(Diagnostic(rel, "SKILL_TOO_LARGE",
+                                f"SKILL.md 有 {size} 字节，超过 {SKILL_BYTES_SOFT_LIMIT}；部分宿主会截断或拒载，"
+                                "细节拆到 references/", level="warning"))
     material = Material("skill", package, str(name), rel, description, meta, body, [rel], valid=not _has_error(diags, 0))
     return material, diags
 

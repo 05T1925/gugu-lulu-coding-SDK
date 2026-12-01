@@ -5,6 +5,7 @@ install 只把这些投影目录软链出去，所以「装哪些」由选择决
 
 - 默认只打印计划，``--apply`` 才执行。
 - 只建软链，不复制；目标位置已有同名的**别的东西**时报冲突并跳过，绝不删除或覆盖。
+  冲突时按目录内容指纹说明副本与本仓是否一致（``same_content``），便于发现旧副本。
 - 投影里已经没有的 Skill（取消选择了），对应的软链在 ``--apply`` 时清掉（只清指向本仓的）。
 - ``--uninstall`` 只删除指向本仓的软链。
 - 宿主目录见 ``HOSTS``，可用环境变量 ``WSKILL_HOST_<NAME>`` 覆盖。
@@ -12,6 +13,7 @@ install 只把这些投影目录软链出去，所以「装哪些」由选择决
 
 from __future__ import annotations
 
+import hashlib
 import os
 from pathlib import Path
 from typing import Any
@@ -36,6 +38,33 @@ def _points_into(link: Path, base: Path) -> bool:
     real = os.path.realpath(link)
     base_real = os.path.realpath(base)
     return real == base_real or real.startswith(base_real + os.sep)
+
+
+def tree_digest(directory: Path) -> str | None:
+    """目录内容指纹：相对路径 + 每个文件的 SHA-256，忽略点开头的文件。读不了返回 None。
+
+    用来判断宿主里同名的 Skill 副本和本仓是不是同一份：commit 号或某段文字相同都不能证明全量一致。
+    """
+    digest = hashlib.sha256()
+    try:
+        files = sorted(p for p in Path(directory).rglob("*")
+                       if p.is_file() and not any(part.startswith(".") for part in p.relative_to(directory).parts))
+        for path in files:
+            digest.update(path.relative_to(directory).as_posix().encode("utf-8") + b"\0")
+            digest.update(hashlib.sha256(path.read_bytes()).hexdigest().encode("ascii") + b"\n")
+    except OSError:
+        return None
+    return digest.hexdigest()
+
+
+def _conflict_note(target: Path, source: Path) -> dict[str, Any]:
+    if not target.is_dir():
+        return {"note": "已有同名的非目录项，跳过", "same_content": None}
+    same = tree_digest(target) == tree_digest(source)
+    if same:
+        return {"note": "已有同名副本，内容与本仓一致；可删掉副本改用软链，避免以后分叉", "same_content": True}
+    return {"note": "已有同名副本，内容与本仓不同（可能是旧版或别人的同名 Skill），跳过；要用本仓版本先自行移走",
+            "same_content": False}
 
 
 def projected(root: Path) -> list[Path]:
@@ -64,7 +93,7 @@ def plan(hosts: list[str], only: list[str] | None = None, uninstall: bool = Fals
             if target.is_symlink() and os.path.realpath(target) == os.path.realpath(source):
                 actions.append({**entry, "action": "ok", "note": "已安装"})
             elif target.exists() or target.is_symlink():
-                actions.append({**entry, "action": "conflict", "note": "已有同名 Skill，跳过；要用本仓版本先自行移走"})
+                actions.append({**entry, "action": "conflict", **_conflict_note(target, source)})
             else:
                 actions.append({**entry, "action": "link"})
         if base.is_dir() and not only:
