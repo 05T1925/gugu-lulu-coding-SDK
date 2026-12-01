@@ -32,8 +32,13 @@
 | 写「没调用 X」「没出现 Y」这类否定断言 | Rule `scorer-integrity` + 经验卡 L0052 |
 | 意图模型分流、配置化路由、新旧实例混跑的配置变更 | 经验卡 L0055、L0051 |
 | 长会话的上下文压缩、外部记忆、业务多轮焦点 | Skill `context-window-management`（llm-agent 包）+ 经验卡 L0047 |
+| 给 Skill / 专家子 Agent / 工作流做能力装配、发现与委派 | Rule `agent-capability-grant` + 经验卡 L0061 |
+| 自动调用模型的任务、提示缓存、token 账单 | Rule `llm-cost-guard`（llm-agent 包）+ 经验卡 L0058–L0060 |
+| 取数 + 判断 + 结论类的分析 Agent，单对象改批量 | Skill `analysis-skill-architecture`（llm-agent 包）+ 经验卡 L0060 |
+| 多层超时、人工确认窗口、子 Agent 共享期限 | 经验卡 L0062 + Rule `bounded-execution` |
+| 判断某次 harness 改动到底有没有用 | Skill `agent-eval-guardrails` + 经验卡 L0066 |
 
-## 五条硬规则
+## 六条硬规则
 
 1. **冻结才可比**：评测和对照，输入与版本都要先冻成不可变标识（L0031、Rule `evaluation-freeze-and-isolate`）。
 2. **未知不猜成已知**：指标里无法分类的，报 `unclassified`，不归 hit、不补 100%（L0032、Rule `telemetry-honest-metrics`）；
@@ -43,6 +48,8 @@
 4. **模型只提议，命令层裁决**：模型输出结构化 Action，经确定性校验后才改业务状态；
    金额、处罚类动作只出草案（Rule `action-compiler-boundary`）。
 5. **一个 owner 一层**：UI 不拥有业务事实源，bridge/协议收敛在 adapter，越界由门禁挡（L0033、Rule `one-owner-layers`）。
+6. **能力范围失败即关闭**：能力声明解析失败或为空就拒绝，不降级成无限制；召回不构成授权
+   （Rule `agent-capability-grant`、L0061）。
 
 ## 一条跨服务规则
 
