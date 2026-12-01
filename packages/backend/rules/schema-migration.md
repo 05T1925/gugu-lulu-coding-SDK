@@ -1,12 +1,12 @@
 ---
 id: schema-migration
 level: must
-description: 改数据库表结构、存储格式、序列化格式，或做数据迁移、配置迁移、旧结构到新结构的自动转换时读：只加不改的演进方式、可回滚、分步发布，不能直接改已发布迁移文件；结构转换用结构穷举与反向覆盖两把尺子审计。
+description: 改数据库表结构、存储格式、序列化格式，或做数据迁移、配置迁移、旧结构到新结构的自动转换时读：只加不改的演进方式、可回滚、分步发布，不能直接改已发布迁移文件；结构转换用结构穷举与反向覆盖两把尺子审计；跨存储迁移读写分开切、失败可补偿、切换前做旁路比对。
 defaultVisibility: searchable
 when:
   operations: [schema-migration, change-storage-format, delete-data]
 phases: [design, implement, verify, release]
-verification: [backward-compat, rollback, data-volume, structure-exhaustion, reverse-coverage]
+verification: [backward-compat, rollback, data-volume, structure-exhaustion, reverse-coverage, shadow-diff]
 metadata:
   activity: [design, implement, release]
   platform: [server]
@@ -30,6 +30,12 @@ metadata:
 - 大表变更评估数据量和锁表时间，用在线变更工具或分批。
 - 迁移脚本幂等，可以重复执行。
 
+**跨存储的数据迁移**（换库、换存储引擎、换数据源）：
+- 读侧和写侧是两个独立维度，各自有进入门禁和回滚路径。写侧切完不代表读侧切完；写清最小切换单元（表、分组、业务对象）。
+- 同步期旧库仍是权威。写旧库成功后异步写新库的，失败要能补偿：在旧库同一事务里记一条待同步记录，由任务回扫重放；没有变更日志（CDC）可用时尤其需要。
+- 正式切换前做旁路验证：用开关打开，让新的读写代码异步执行一遍，读结果和旧路径做差异比对，写后对账；差异落到差异表，由任务修复。
+- 存量做全量逐条对账，抽样通过不代表全量一致。
+
 ## Forbidden practices
 - 不修改已经发布（合入主线或执行过）的迁移文件；只新增。
 - 不在同一次发布里同时改代码读写方式和删除旧字段。
@@ -39,6 +45,7 @@ metadata:
 - 新代码读旧数据、旧代码读新数据都正常；迁移在有代表性数据量的环境演练过；回滚演练过或写明为什么不能。
 - 旧结构转新结构（配置迁移、数据格式升级、字段映射）用两把尺子审计：逐层列出旧结构全部子键、值类型分布和被静默丢弃的条目数（丢弃率大于 0 必须解释）；新侧 key 全集能被旧转换精确生成，「无来源」的 key 为 0。端到端用例挑转换语义最复杂的那份，不挑最整齐的（见经验卡 L0121）。
 - 同一类编译或校验错误第二次出现时，停止逐个试错，改做全量静态校验，扫描为 0 再提交。
+- 跨存储迁移：方案里每个阶段写明进入条件、观察指标和回切方式；旁路验证期间差异表为空或每条差异都有解释，才进入正式切换。
 
 ## Tool handoff
 - 执行迁移走 `safe-ops`；方案写成决策记录（`agent-note`）。
