@@ -166,3 +166,5 @@ wskill list --all            # 看每份物料装没装、可见性
 对应到本仓：`packages/<包>/skills/<名>/` 是唯一实现，`.agents/skills/<名>` 只是软链；版本用 Git 提交与包版本表达；`wskill list --all` 看可见性，`wskill apply` 决定谁能用。
 
 如果你的项目还没有平台，最小实现是：一个目录 + 一份 `SKILL.md` + Git 历史和发布标签。不要为"资产化"先造一个平台。
+
+审查别人的 Skill 体系时先问两句：「改坏了怎么回滚」「谁能改」，答不上来就记为 finding（由原 L0028 并入；依据：一个 Agent 平台把 Skill 从 Agent 配置页拆成独立资产的设计文档）。

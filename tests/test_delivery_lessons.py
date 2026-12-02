@@ -65,8 +65,10 @@ class LessonTest(unittest.TestCase):
             self.assertEqual(second.name, "L0002-cn-title.md")
             library = materials.load_library(root)
             self.assertEqual(len([m for m in library.materials if m.kind == "lesson"]), 2)
-            self.assertEqual([d.code for d in library.diagnostics if d.code.startswith("LESSON")],
-                             ["LESSON_TAGS_MISSING"])
+            # 刚建的卡还是模板：占位没填、「要点」为空，检查会拦下，直到写完
+            self.assertEqual(sorted(d.code for d in library.diagnostics if d.code.startswith("LESSON")),
+                             ["LESSON_PLACEHOLDER", "LESSON_PLACEHOLDER", "LESSON_SECTIONS", "LESSON_SECTIONS",
+                              "LESSON_TAGS_MISSING"])
             with self.assertRaises(ValueError):
                 lessons.create(folder, "x", "bogus", [])
 

@@ -184,7 +184,7 @@ class RuleSelectionTest(unittest.TestCase):
             self.assertEqual(sorted(r["id"] for r in result["required"]), ["always-rule", "base-rule", "http-rule"])
             self.assertEqual([u["id"] for u in result["unresolved"]], ["java-rule"])
             self.assertEqual(result["missingDimensions"], ["languages"])
-            self.assertEqual(result["verification"], ["timeout"])
+            self.assertEqual(result["verification"], ["always-ok", "timeout"])
 
             result = rules.select(pool, {"operations": ["code-change"], "languages": "java"})
             self.assertEqual(sorted(r["id"] for r in result["required"]), ["always-rule", "java-rule"])

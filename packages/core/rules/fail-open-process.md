@@ -3,6 +3,10 @@ id: fail-open-process
 level: should
 description: 流程性检查、门禁、偏好配置或辅助工具出错、读不到、给不出明确结果时适用：什么时候继续、什么时候停，问题怎么记录和汇报。
 defaultVisibility: visible
+when:
+  operations: [code-change, commit, verify]
+phases: [verify, release]
+verification: [findings-reported]
 metadata:
   activity: [any]
   platform: [any]

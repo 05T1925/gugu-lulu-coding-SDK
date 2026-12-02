@@ -3,6 +3,10 @@ id: no-secrets-in-git
 level: must
 description: 暂存、提交、推送任何内容，或往日志、报告、Issue 里贴输出时适用：哪些东西绝不能进 Git 和公开渠道，提交前怎么查。
 defaultVisibility: visible
+when:
+  operations: [code-change, commit, write-config, write-postmortem, export-data, query-log]
+phases: [implement, release]
+verification: [staged-scan-clean, no-local-paths]
 metadata:
   activity: [submit, document]
   platform: [any]

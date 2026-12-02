@@ -3,6 +3,9 @@ id: evidence-before-done
 level: must
 description: 准备宣称「完成」「修好了」「验证过了」，或写交付说明、提交说明、MR 描述时适用：完成要用哪一层的证据说明，没验的怎么写。
 defaultVisibility: visible
+always: true
+phases: [verify, release]
+verification: [gate-last-run-cited, claim-within-evidence-layer, unverified-scope-listed, evidence-matches-current-code]
 metadata:
   activity: [verify, submit]
   platform: [any]

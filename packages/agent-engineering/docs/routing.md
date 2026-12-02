@@ -35,8 +35,8 @@ metadata:
 | 意图模型分流、配置化路由、新旧实例混跑的配置变更 | Skill `runtime-stability-governor` 第 10 节 + Rule `config-and-flags`（backend 包） |
 | 长会话的上下文压缩、外部记忆、业务多轮焦点 | Skill `context-window-management`（llm-agent 包） |
 | 给 Skill / 专家子 Agent / 工作流做能力装配、发现与委派 | Rule `agent-capability-grant` |
-| 自动调用模型的任务、提示缓存、token 账单 | Rule `llm-cost-guard`（llm-agent 包）+ 经验卡 L0060 |
-| 取数 + 判断 + 结论类的分析 Agent，单对象改批量 | Skill `analysis-skill-architecture`（llm-agent 包）+ 经验卡 L0060 |
+| 自动调用模型的任务、提示缓存、token 账单 | Rule `llm-cost-guard`（llm-agent 包）+ Skill `agent-cost-audit` |
+| 取数 + 判断 + 结论类的分析 Agent，单对象改批量 | Skill `analysis-skill-architecture`（llm-agent 包） |
 | 多层超时、人工确认窗口、子 Agent 共享期限 | Rule `bounded-execution`（agent-runtime 包）的「预算成链」 |
 | 判断某次 harness 改动到底有没有用 | Skill `agent-eval-guardrails` + 经验卡 L0066 |
 | 带修复循环的链路怎么判稳定、评测集和裁判怎么维护、牵引指标怎么选 | Skill `agent-eval-guardrails`（后三节） |

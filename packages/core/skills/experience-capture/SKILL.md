@@ -81,7 +81,7 @@ wskill lesson new --title "worktree 只隔离工作目录，hooks 和 config 是
 
 能自动检查的，就不要只靠记忆。
 
-反方向同样要做：卡片的内容已经完整写进 Rule 或 Skill 后，把卡片独有的细节并进去，再删卡，不让两份并存；被合并的卡在目标里留一句「由原 L0xxx 并入」作溯源。删卡后跑 `wskill check`，正文里还指向它的引用会报 `DANGLING_REF`。
+反方向同样要做：卡片的内容已经完整写进 Rule 或 Skill 后，把卡片独有的细节并进去，再删卡，不让两份并存；被合并的卡在目标里留一句「由原 L0xxx 并入」作溯源。删卡后跑 `wskill check`，正文里还指向它的引用会报 `DANGLING_REF`；标了「由原 Lxxxx 并入」却没删的卡会报 `MERGED_CARD_PRESENT`。
 
 ## 修剪：经验也要有出口
 

@@ -3,6 +3,10 @@ id: protect-others-work
 level: must
 description: 执行任何会改动、移动、删除文件或 Git 状态的操作（stash、reset、clean、checkout、rebase、force push、批量删除、覆盖文件），或要杀进程、重启服务前适用：哪些动作不能自动做，遇到不属于本任务的改动怎么办，动进程或回收生成物前怎么确认归属，用户只要分析时不改代码。
 defaultVisibility: visible
+when:
+  operations: [code-change, commit, delete-data, batch-operation, troubleshoot, incident]
+phases: [implement, troubleshoot, release]
+verification: [unrelated-changes-untouched, ownership-confirmed-before-kill]
 metadata:
   activity: [implement, submit, setup]
   platform: [any]

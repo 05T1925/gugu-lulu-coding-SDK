@@ -42,6 +42,15 @@ SKILL_BYTES_SOFT_LIMIT = 16384
 RULE_LEVELS = ("must", "should")
 VISIBILITIES = ("visible", "searchable", "hidden")
 LESSON_KINDS = ("pattern", "pitfall", "rule", "tool", "decision")
+# 经验卡正文固定四节；模板里的占位文字（与 lessons.TEMPLATE 一致）留在卡里说明还没写完。
+LESSON_SECTIONS = ("背景", "要点", "证据", "怎么用")
+LESSON_PLACEHOLDERS = ("（在什么场景下遇到", "（可复核的出处", "下次遇到 ___ 时")
+# 「怎么用」要落到可执行动作；这些说法只表达态度，给不出动作。
+VAGUE_ADVICE_RE = re.compile(r"要注意|要重视|注意一下|值得关注|引起重视|需要关注")
+# Rule 头部认识的字段；when 的维度与 rules.TaskProfile 一致（rules.py 从这里取）。
+RULE_KEYS = ("id", "level", "description", "defaultVisibility", "when", "always", "phases", "requires",
+             "verification", "metadata")
+WHEN_KEYS = ("operations", "languages", "surfaces", "effects", "platforms", "phase")
 # 正文里提到的物料：经验卡编号、Rule `id`、Skill `name`。「由原 L0xxx 并入」是溯源标记，不算引用。
 LESSON_REF_RE = re.compile(r"(?<![A-Za-z0-9])(L\d{4})(?![0-9])")
 LESSON_TRACE_RE = re.compile(r"原 L\d{4}")
@@ -318,9 +327,73 @@ def check_rule(path: Path, root: Path, tags: Tags, package: str | None = None,
         value = meta.get(key)
         if value is not None and not (isinstance(value, list) and all(isinstance(v, str) for v in value)):
             diags.append(Diagnostic(rel, "RULE_FIELD_INVALID", f"{key} 要写成字符串列表"))
+    check_rule_selection(meta, rel, diags)
     _check_body(body, body_line, path, root, diags, package_dir=package_dir)
     return Material("rule", package, str(rule_id), rel, description, meta, body, [rel],
                     valid=not _has_error(diags, 0), body_line=body_line), diags
+
+
+def check_rule_selection(meta: dict[str, Any], rel: str, diags: list[Diagnostic]) -> None:
+    """Rule 能不能被 `wskill rules` 选中、选中后能不能提示要验什么。拼错的字段会被静默忽略，所以要报出来。"""
+    unknown = [key for key in meta if key not in RULE_KEYS]
+    if unknown:
+        diags.append(Diagnostic(rel, "RULE_FIELD_UNKNOWN",
+                                f"头部有不认识的字段 {unknown}：拼错的字段会被静默忽略，认识的是 {list(RULE_KEYS)}",
+                                level="warning"))
+    when = meta.get("when")
+    if isinstance(when, dict):
+        bad = [key for key in when if key not in WHEN_KEYS]
+        if bad:
+            diags.append(Diagnostic(rel, "RULE_WHEN_KEY_UNKNOWN",
+                                    f"when 的维度 {bad} 不在 {list(WHEN_KEYS)} 里：任务画像永远不会有这个维度，"
+                                    "规则会一直停在 unresolved"))
+    always = meta.get("always")
+    if always is not None and not isinstance(always, bool):
+        diags.append(Diagnostic(rel, "RULE_FIELD_INVALID", "always 只能写 true 或 false"))
+    if meta.get("level") == "must" and not meta.get("verification"):
+        diags.append(Diagnostic(rel, "RULE_VERIFICATION_MISSING",
+                                "must 级 Rule 没写 verification：被选中时不会提示 verify 阶段要逐项给哪些证据",
+                                level="warning"))
+
+
+def check_lesson_body(body: str, body_line: int, rel: str, diags: list[Diagnostic]) -> None:
+    """正文四节齐全、按顺序、不为空；不留模板占位；「怎么用」不写只有态度的空话。"""
+    lines = body.splitlines()
+    heads: list[tuple[str, int]] = []
+    in_fence = False
+    for index, line in enumerate(lines):
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+        elif not in_fence and line.startswith("## "):
+            heads.append((line[3:].strip(), index))
+    names = [name for name, _ in heads]
+    problems = [f"缺「{s}」" for s in LESSON_SECTIONS if s not in names]
+    present = [names.index(s) for s in LESSON_SECTIONS if s in names]
+    if present != sorted(present):
+        problems.append("顺序不对")
+    sections: dict[str, tuple[int, list[str]]] = {}
+    for position, (name, index) in enumerate(heads):
+        end = heads[position + 1][1] if position + 1 < len(heads) else len(lines)
+        sections.setdefault(name, (index, lines[index + 1:end]))
+    for name in LESSON_SECTIONS:
+        if name in sections and not any(re.sub(r"^\s*(?:[-*]|\d+\.)\s*", "", l).strip() for l in sections[name][1]):
+            problems.append(f"「{name}」为空")
+    if problems:
+        diags.append(Diagnostic(rel, "LESSON_SECTIONS",
+                                "正文按 背景 / 要点 / 证据 / 怎么用 四节写：" + "、".join(problems), line=body_line))
+    for index, line in enumerate(lines):
+        hit = next((p for p in LESSON_PLACEHOLDERS if p in line), None)
+        if hit:
+            diags.append(Diagnostic(rel, "LESSON_PLACEHOLDER", f"还留着模板占位「{hit}」：填完再提交",
+                                    line=body_line + index))
+            break
+    if "怎么用" in sections:
+        start, content = sections["怎么用"]
+        for offset, line in enumerate(content, start=1):
+            if VAGUE_ADVICE_RE.search(line):
+                diags.append(Diagnostic(rel, "LESSON_VAGUE_ADVICE",
+                                        "「怎么用」这一条只表达态度（要注意、要重视……），改成能执行的动作或检查项",
+                                        level="warning", line=body_line + start + offset))
 
 
 def check_doc(entry: Path, root: Path, tags: Tags, key: str, members: list[Path], package: str | None = None,
@@ -370,6 +443,7 @@ def check_lesson(path: Path, root: Path) -> tuple[Material | None, list[Diagnost
         diags.append(Diagnostic(rel, "LESSON_KIND_INVALID", f"kind 只能是 {' / '.join(LESSON_KINDS)}"))
     if not isinstance(meta.get("tags"), list) or not meta.get("tags"):
         diags.append(Diagnostic(rel, "LESSON_TAGS_MISSING", "tags 至少写一个，便于搜索", level="warning"))
+    check_lesson_body(body, body_line, rel, diags)
     _check_body(body, body_line, path, root, diags)
     return Material("lesson", None, str(lesson_id), rel, str(title), meta, body, [rel],
                     valid=not _has_error(diags, 0), body_line=body_line), diags
@@ -582,6 +656,7 @@ def load_library(root: Path, include_lessons: bool = True) -> Library:
                 materials.append(material)
 
     check_references(materials, diags)
+    check_rule_reachability(materials, diags)
     seen: dict[tuple[str, str], str] = {}
     for item in materials:
         if item.kind not in ("skill", "rule", "lesson"):
@@ -610,6 +685,11 @@ def check_references(materials: list[Material], diags: list[Diagnostic]) -> None
                 continue
             if in_fence:
                 continue
+            for traced in LESSON_TRACE_RE.findall(line):
+                if traced[2:] in known["lesson"]:
+                    diags.append(Diagnostic(item.path, "MERGED_CARD_PRESENT",
+                                            f"写着「由{traced}并入」，但经验卡 {traced[2:]} 还在：合并后要删卡，"
+                                            "否则同一内容两处并存", line=lineno))
             text = LESSON_TRACE_RE.sub("", line)
             for ref in LESSON_REF_RE.findall(text):
                 if ref not in known["lesson"]:
@@ -619,6 +699,21 @@ def check_references(materials: list[Material], diags: list[Diagnostic]) -> None
                 if name not in known[kind]:
                     diags.append(Diagnostic(item.path, "DANGLING_REF",
                                             f"提到的 {kind} `{name}` 不存在", line=lineno))
+
+
+def check_rule_reachability(materials: list[Material], diags: list[Diagnostic]) -> None:
+    """`wskill rules` 只按 always、when 和别的规则的 requires 选规则；三者都没有的规则永远选不中，只能被搜到。"""
+    rules = [m for m in materials if m.kind == "rule"]
+    required_by = {rid for m in rules for rid in (m.meta.get("requires") or []) if isinstance(rid, str)}
+    for rule in rules:
+        when = rule.meta.get("when")
+        if rule.meta.get("always") is True or (isinstance(when, dict) and when) or rule.key in required_by:
+            continue
+        must = rule.level == "must"
+        diags.append(Diagnostic(rule.path, "RULE_NEVER_SELECTED",
+                                "没有 when、没有 always: true，也没有别的规则 requires 它：`wskill rules` 永远不会选中，"
+                                "只能被搜到" + ("；must 级规则必须能被选中" if must else ""),
+                                level="error" if must else "warning"))
 
 
 def search(materials: list[Material], words: list[str], tag_filters: dict[str, list[str]] | None = None) -> list[Material]:

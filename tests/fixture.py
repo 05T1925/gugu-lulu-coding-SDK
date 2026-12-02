@@ -47,7 +47,7 @@ def build(root: Path, default: dict | None = None) -> Path:
     write(root, "packages/alpha/skills/one/SKILL.md", skill("one"))
     write(root, "packages/alpha/skills/one/references/ref.md", "参考\n")
     write(root, "packages/alpha/skills/two/SKILL.md", skill("two", "searchable"))
-    write(root, "packages/alpha/rules/always.md", rule("always-rule", extra="always: true\n"))
+    write(root, "packages/alpha/rules/always.md", rule("always-rule", extra="always: true\nverification: [always-ok]\n"))
     write(root, "packages/alpha/rules/http.md",
           rule("http-rule", extra="when:\n  operations: [call-external]\nrequires: [base-rule]\nverification: [timeout]\n"))
     write(root, "packages/alpha/rules/base.md", rule("base-rule", "should", visibility="searchable"))

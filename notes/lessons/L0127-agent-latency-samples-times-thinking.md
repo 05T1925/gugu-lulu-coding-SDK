@@ -29,4 +29,4 @@ source: 实习中的思考与整理（一份编码 Agent 每轮都在思考的�
 
 - 觉得 Agent 慢时，先看一段会话日志：每轮几个工具调用？每轮思考多少 token？
 - 写 Skill 或 Prompt 时，把「一次读齐再分析」写进步骤，减少来回采样。
-- 相关：L0060（分析类 Agent 的省钱路径）、Rule `llm-cost-guard`。
+- 相关：Skill `analysis-skill-architecture`（分析类 Agent 的省钱路径）、Rule `llm-cost-guard`。

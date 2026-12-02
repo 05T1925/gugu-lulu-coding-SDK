@@ -117,6 +117,59 @@ class LibraryTest(unittest.TestCase):
             self.assertTrue(any("L0009" in m for _, _, m in dangling))
             self.assertTrue(any("nope-rule" in m for _, _, m in dangling))
 
+    def test_rule_selection_checks(self):
+        with TempRepo(git_init=False) as root:
+            fixture.build(root)
+            write(root, "packages/alpha/rules/orphan.md", fixture.rule("orphan-must", extra="verification: [x]\n"))
+            write(root, "packages/alpha/rules/orphan-should.md", fixture.rule("orphan-should", "should"))
+            write(root, "packages/alpha/rules/typo.md", fixture.rule(
+                "typo-rule", extra="when:\n  operation: [code-change]\nverfication: [x]\n"))
+            library = materials.load_library(root)
+            got = {(d.path.split("/")[-1], d.code, d.level) for d in library.diagnostics if d.code.startswith("RULE_")}
+            self.assertIn(("orphan.md", "RULE_NEVER_SELECTED", "error"), got)
+            self.assertIn(("orphan-should.md", "RULE_NEVER_SELECTED", "warning"), got)
+            self.assertIn(("typo.md", "RULE_WHEN_KEY_UNKNOWN", "error"), got)
+            self.assertIn(("typo.md", "RULE_FIELD_UNKNOWN", "warning"), got)
+            self.assertIn(("typo.md", "RULE_VERIFICATION_MISSING", "warning"), got)
+            self.assertNotIn(("orphan.md", "RULE_VERIFICATION_MISSING", "warning"), got)
+            # 有 when、always: true，或被别的规则 requires 的（base-rule），都能被选中，不报
+            self.assertFalse({c for p, c, _ in got if p in ("http.md", "always.md", "base.md") and c == "RULE_NEVER_SELECTED"})
+
+    def test_lesson_body_checks(self):
+        head = "---\nid: {id}\ntitle: t\ndate: \"2026-12-02\"\nkind: pattern\ntags: [x]\nsource: s\n---\n\n"
+        good = "## 背景\n\n场景\n\n## 要点\n\n- 要点\n\n## 证据\n\n- 出处\n\n## 怎么用\n\n- 改之前先跑 X\n"
+        with TempRepo(git_init=False) as root:
+            write(root, "notes/lessons/L0001-good.md", head.format(id="L0001") + good)
+            write(root, "notes/lessons/L0002-missing.md", head.format(id="L0002") + good.replace("## 证据\n\n- 出处\n\n", ""))
+            write(root, "notes/lessons/L0003-order.md", head.format(id="L0003")
+                  + "## 要点\n\n- a\n\n## 背景\n\nb\n\n## 证据\n\n- c\n\n## 怎么用\n\n- d\n")
+            write(root, "notes/lessons/L0004-empty.md", head.format(id="L0004") + good.replace("- 要点", "- "))
+            write(root, "notes/lessons/L0005-vague.md", head.format(id="L0005")
+                  + good.replace("- 改之前先跑 X", "- 以后要注意这个问题"))
+            library = materials.load_library(root)
+            got = {(d.path.split("/")[-1][:5], d.code, d.level) for d in library.diagnostics}
+            self.assertFalse({c for p, c, _ in got if p == "L0001"})
+            self.assertIn(("L0002", "LESSON_SECTIONS", "error"), got)
+            self.assertIn(("L0003", "LESSON_SECTIONS", "error"), got)
+            self.assertIn(("L0004", "LESSON_SECTIONS", "error"), got)
+            vague = [d for d in library.diagnostics if d.code == "LESSON_VAGUE_ADVICE"]
+            self.assertEqual([(d.path.split("/")[-1][:5], d.level, d.line) for d in vague], [("L0005", "warning", 24)])
+
+    def test_template_lesson_and_merged_card(self):
+        from wskill import lessons
+        with TempRepo(git_init=False) as root:
+            folder = root / "notes" / "lessons"
+            lessons.create(folder, "草稿", "pattern", ["x"], slug="draft")
+            write(root, "notes/lessons/L0002-kept.md", "---\nid: L0002\ntitle: t\ndate: \"2026-12-02\"\nkind: pattern\n"
+                  "tags: [x]\nsource: s\n---\n\n## 背景\n\na\n\n## 要点\n\n- b（由原 L0001 并入）\n\n"
+                  "## 证据\n\n- c\n\n## 怎么用\n\n- d\n")
+            library = materials.load_library(root)
+            codes = [(d.path.split("/")[-1][:5], d.code) for d in library.diagnostics]
+            self.assertIn(("L0001", "LESSON_PLACEHOLDER"), codes)
+            self.assertIn(("L0001", "LESSON_SECTIONS"), codes)
+            self.assertIn(("L0002", "MERGED_CARD_PRESENT"), codes)
+            self.assertNotIn(("L0002", "DANGLING_REF"), codes)
+
     def test_search_with_tags(self):
         with TempRepo(git_init=False) as root:
             fixture.build(root)

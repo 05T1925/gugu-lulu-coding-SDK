@@ -7,4 +7,4 @@ wskill lesson new --title "..." --kind pitfall --tags git,worktree
 wskill lesson list [关键词] [--kind pattern|pitfall|rule|tool|decision]
 ```
 
-写法见 `skills/experience-capture/SKILL.md`。**只写方法，不写非公开信息**；提交前 `wskill scan --worktree` 必须 0 命中。
+写法见 `skills/experience-capture/SKILL.md`。`wskill check` 会拦下四节不全、留着模板占位、或已标「由原 Lxxxx 并入」却没删的卡。**只写方法，不写非公开信息**；提交前 `wskill scan --worktree` 必须 0 命中。

@@ -5,6 +5,7 @@ description: 每个任务都适用的红线：生产写和破坏性操作要人�
 defaultVisibility: visible
 always: true
 phases: [understand, design, implement, verify, release]
+verification: [destructive-op-approved, facts-vs-inference-separated, change-really-verified]
 metadata:
   activity: [any]
   platform: [any]

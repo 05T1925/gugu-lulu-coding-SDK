@@ -26,9 +26,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from wskill.materials import Material
+from wskill.materials import WHEN_KEYS, Material
 
-PROFILE_KEYS = ("operations", "languages", "surfaces", "effects", "platforms", "phase")
+PROFILE_KEYS = WHEN_KEYS
 
 
 def _match(when: dict[str, list[str]], profile: dict[str, Any]) -> str:

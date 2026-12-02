@@ -3,6 +3,10 @@ id: single-source-of-truth
 level: should
 description: 写文档、配置、规则、注释或要在多处表达同一个事实（协议字段、开关含义、命令、流程）时适用：同一事实只在一处写全，冲突时以谁为准。
 defaultVisibility: visible
+when:
+  operations: [code-change, write-config, change-contract, write-postmortem]
+phases: [design, implement, review]
+verification: [one-authoritative-location]
 metadata:
   activity: [document, implement]
   platform: [any]
