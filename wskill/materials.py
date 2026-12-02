@@ -42,6 +42,10 @@ SKILL_BYTES_SOFT_LIMIT = 16384
 RULE_LEVELS = ("must", "should")
 VISIBILITIES = ("visible", "searchable", "hidden")
 LESSON_KINDS = ("pattern", "pitfall", "rule", "tool", "decision")
+# 正文里提到的物料：经验卡编号、Rule `id`、Skill `name`。「由原 L0xxx 并入」是溯源标记，不算引用。
+LESSON_REF_RE = re.compile(r"(?<![A-Za-z0-9])(L\d{4})(?![0-9])")
+LESSON_TRACE_RE = re.compile(r"原 L\d{4}")
+NAMED_REF_RE = re.compile(r"(Rule|Skill) `([a-z0-9][a-z0-9-]*)`")
 KINDS = ("skill", "rule", "doc", "agents-md")
 NAVIGATION = {"README.md", "readme.md"}
 
@@ -57,6 +61,7 @@ class Material:
     body: str = ""
     files: list[str] = field(default_factory=list)
     valid: bool = True
+    body_line: int = 1
 
     @property
     def name(self) -> str:
@@ -283,7 +288,8 @@ def check_skill(skill_dir: Path, root: Path, tags: Tags, package: str | None = N
         diags.append(Diagnostic(rel, "SKILL_TOO_LARGE",
                                 f"SKILL.md 有 {size} 字节，超过 {SKILL_BYTES_SOFT_LIMIT}；部分宿主会截断或拒载，"
                                 "细节拆到 references/", level="warning"))
-    material = Material("skill", package, str(name), rel, description, meta, body, [rel], valid=not _has_error(diags, 0))
+    material = Material("skill", package, str(name), rel, description, meta, body, [rel],
+                        valid=not _has_error(diags, 0), body_line=body_line)
     return material, diags
 
 
@@ -314,7 +320,7 @@ def check_rule(path: Path, root: Path, tags: Tags, package: str | None = None,
             diags.append(Diagnostic(rel, "RULE_FIELD_INVALID", f"{key} 要写成字符串列表"))
     _check_body(body, body_line, path, root, diags, package_dir=package_dir)
     return Material("rule", package, str(rule_id), rel, description, meta, body, [rel],
-                    valid=not _has_error(diags, 0)), diags
+                    valid=not _has_error(diags, 0), body_line=body_line), diags
 
 
 def check_doc(entry: Path, root: Path, tags: Tags, key: str, members: list[Path], package: str | None = None,
@@ -338,7 +344,8 @@ def check_doc(entry: Path, root: Path, tags: Tags, key: str, members: list[Path]
             continue
         check_links(member_body, member_line, member, root, diags, package_dir=package_dir)
     files = [rel] + [relpath(m, root) for m in members]
-    return Material("doc", package, key, rel, description, meta, body, files, valid=not _has_error(diags, 0)), diags
+    return Material("doc", package, key, rel, description, meta, body, files,
+                    valid=not _has_error(diags, 0), body_line=body_line), diags
 
 
 def check_lesson(path: Path, root: Path) -> tuple[Material | None, list[Diagnostic]]:
@@ -365,7 +372,7 @@ def check_lesson(path: Path, root: Path) -> tuple[Material | None, list[Diagnost
         diags.append(Diagnostic(rel, "LESSON_TAGS_MISSING", "tags 至少写一个，便于搜索", level="warning"))
     _check_body(body, body_line, path, root, diags)
     return Material("lesson", None, str(lesson_id), rel, str(title), meta, body, [rel],
-                    valid=not _has_error(diags, 0)), diags
+                    valid=not _has_error(diags, 0), body_line=body_line), diags
 
 
 def check_preferences(path: Path, root: Path) -> tuple[dict[str, dict[str, Any]], list[Diagnostic]]:
@@ -574,6 +581,7 @@ def load_library(root: Path, include_lessons: bool = True) -> Library:
             if material:
                 materials.append(material)
 
+    check_references(materials, diags)
     seen: dict[tuple[str, str], str] = {}
     for item in materials:
         if item.kind not in ("skill", "rule", "lesson"):
@@ -585,6 +593,32 @@ def load_library(root: Path, include_lessons: bool = True) -> Library:
         else:
             seen[identity] = item.path
     return Library(root, tags, packages, materials, diags)
+
+
+def check_references(materials: list[Material], diags: list[Diagnostic]) -> None:
+    """正文提到的经验卡、Rule、Skill 必须存在：合并或删除物料后，引用要一起改，否则就是断链（error）。"""
+    known = {"lesson": {m.key for m in materials if m.kind == "lesson"},
+             "Rule": {m.key for m in materials if m.kind == "rule"},
+             "Skill": {m.key for m in materials if m.kind == "skill"}}
+    for item in materials:
+        if not item.body:
+            continue
+        in_fence = False
+        for lineno, line in enumerate(item.body.splitlines(), start=item.body_line):
+            if line.lstrip().startswith("```"):
+                in_fence = not in_fence
+                continue
+            if in_fence:
+                continue
+            text = LESSON_TRACE_RE.sub("", line)
+            for ref in LESSON_REF_RE.findall(text):
+                if ref not in known["lesson"]:
+                    diags.append(Diagnostic(item.path, "DANGLING_REF",
+                                            f"提到的经验卡 {ref} 不存在；合并或删除后要改指向新位置", line=lineno))
+            for kind, name in NAMED_REF_RE.findall(text):
+                if name not in known[kind]:
+                    diags.append(Diagnostic(item.path, "DANGLING_REF",
+                                            f"提到的 {kind} `{name}` 不存在", line=lineno))
 
 
 def search(materials: list[Material], words: list[str], tag_filters: dict[str, list[str]] | None = None) -> list[Material]:

@@ -43,7 +43,7 @@ wskill scene list | apply 标识 [--dry-run|--yes] | save 标识 --name 名 [--f
 
 | 级别 | 检查 |
 |---|---|
-| error | 头部能否解析；Skill name 格式且与目录同名；description 必填且 ≤1024 字；metadata 六维齐全、取值在词表里、any 单独写、purpose 不用 any、general 单独写；Rule 的 id/level/when 格式；defaultVisibility 取值；相对链接存在；Skill 名 / Rule id 全局唯一；package-info 字段；偏好声明（boolean/enum，enum ≥2 个选项且 default 是选项之一）；`wskill.config.json` 的选择格式 |
+| error | 头部能否解析；Skill name 格式且与目录同名；description 必填且 ≤1024 字；metadata 六维齐全、取值在词表里、any 单独写、purpose 不用 any、general 单独写；Rule 的 id/level/when 格式；defaultVisibility 取值；相对链接存在；正文提到的经验卡编号、Rule `id`、Skill `name` 都存在（`DANGLING_REF`，「由原 L0xxx 并入」这类溯源标记和代码块不算）；Skill 名 / Rule id 全局唯一；package-info 字段；偏好声明（boolean/enum，enum ≥2 个选项且 default 是选项之一）；`wskill.config.json` 的选择格式 |
 | warning | description 少于 20 字；正文超过 500 行；SKILL.md 超过 16384 字节（`SKILL_TOO_LARGE`，有的宿主加载器按字节截断或拒载）；跨出 Skill 目录或跨包的 `../` 链接；只许手动调用却没有 `agents/openai.yaml`；包说明超过 60 行；配置里引用了不存在的包 |
 
 个人层位置：`$WSKILL_HOME/personal.json`，默认 `~/.wskill/personal.json`（权限 0600）。

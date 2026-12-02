@@ -31,4 +31,4 @@ source: 实习中的思考与整理（一份推理服务弹性扩缩容的事故
 
 - 写看门狗、自动扩缩容、自动回滚、Agent 的停止拦截或审批恢复逻辑时，画出「动作 → 指标 → 触发条件」的回路，并标出打断回路的那一项（上限、冷却或已消费记录）。
 - 测试里构造「指标始终不变好」的场景，断言纠正动作的次数有上限。
-- 相关：Rule `bounded-execution`（agent-runtime 包）、L0044（恢复只认持久化的已消费事实）。
+- 相关：Rule `bounded-execution`（agent-runtime 包）、Rule `human-in-the-loop`（恢复只认持久化的已消费事实）。

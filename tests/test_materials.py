@@ -101,6 +101,22 @@ class LibraryTest(unittest.TestCase):
             cross = [d.code for d in library.diagnostics if d.path.endswith("cross.md")]
             self.assertEqual(cross, ["CROSS_PATH"])
 
+    def test_dangling_references(self):
+        with TempRepo(git_init=False) as root:
+            fixture.build(root)
+            card = ("---\nid: {id}\ntitle: t\ndate: \"2026-12-02\"\nkind: pattern\ntags: [x]\nsource: s\n---\n\n"
+                    "## 要点\n\n{body}")
+            write(root, "notes/lessons/L0001-a.md", card.format(
+                id="L0001", body="- 见 L0002、L0009 与 Rule `nope-rule`、Rule `always-rule`、Skill `one`\n"
+                                 "- 由原 L0007 并入\n```\nL0008\n```\n"))
+            write(root, "notes/lessons/L0002-b.md", card.format(id="L0002", body="- 正文\n"))
+            library = materials.load_library(root)
+            dangling = [(d.path, d.line, d.message) for d in library.diagnostics if d.code == "DANGLING_REF"]
+            self.assertEqual(len(dangling), 2)
+            self.assertTrue(all(path == "notes/lessons/L0001-a.md" and line == 12 for path, line, _ in dangling))
+            self.assertTrue(any("L0009" in m for _, _, m in dangling))
+            self.assertTrue(any("nope-rule" in m for _, _, m in dangling))
+
     def test_search_with_tags(self):
         with TempRepo(git_init=False) as root:
             fixture.build(root)

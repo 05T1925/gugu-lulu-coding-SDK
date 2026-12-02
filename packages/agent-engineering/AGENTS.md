@@ -34,7 +34,7 @@
    金额、处罚类动作只出草案（Rule `action-compiler-boundary`）。
 5. **一个 owner 一层**：UI 不拥有业务事实源，bridge/协议收敛在 adapter，越界由门禁挡（L0033、Rule `one-owner-layers`）。
 6. **能力范围失败即关闭**：能力声明解析失败或为空就拒绝，不降级成无限制；召回不构成授权
-   （Rule `agent-capability-grant`、L0061）。
+   （Rule `agent-capability-grant`）。
 
 ## 一条跨服务规则
 

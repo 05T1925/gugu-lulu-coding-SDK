@@ -33,4 +33,4 @@ source: 实习中的思考与整理（一份编码 Agent 权限分类器超时�
 
 - 写白名单、hook 配置、权限规则时，检查路径里有没有版本号或日期；有的话，换成稳定入口。
 - 写部署清单、评测配置、复现说明时，检查有没有 `latest`、浮动标签或分支名；有的话，换成摘要或提交号。
-- 相关：Skill `skill-authoring` 的 references/skill-lifecycle.md 第 6 节（运行时冻结清单）、L0010（关键 Prompt 和配置用哈希锁）、Rule `agent-capability-grant`（持续授权按完整规则存）。
+- 相关：Skill `skill-authoring` 的 references/skill-lifecycle.md 第 6 节（运行时冻结清单）、Rule `prompt-assets`（关键 Prompt 用哈希锁）、Rule `agent-capability-grant`（持续授权按完整规则存）。

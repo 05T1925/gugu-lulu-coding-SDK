@@ -24,22 +24,22 @@ metadata:
 | 上游服务加一个枚举，下游要改十几处 | Rule `upstream-enum-governance` |
 | 给一个业务 Agent 从零搭评测护栏、做上线准出 | Skill `agent-eval-guardrails` + Rule `scorer-integrity` |
 | 写评分器、LLM 裁判、轨迹规则或 RL reward | Rule `scorer-integrity` |
-| Agent 工具要调不能重复执行的外部写操作、做中断恢复 | Rule `unknown-outcome-reconcile` + 经验卡 L0044 |
+| Agent 工具要调不能重复执行的外部写操作、做中断恢复 | Rule `unknown-outcome-reconcile`、`human-in-the-loop`（agent-runtime 包） |
 | 给 Agent 接 Shell/文件/脚本沙箱 | Rule `sandbox-control-plane` |
-| 多租户运行时的限流、熔断、看门狗、探活 | Skill `runtime-stability-governor` + 经验卡 L0039、L0040 |
-| 让 Agent 改业务状态（建任务、扣额度、推审、改配置、宣布完成） | Rule `action-compiler-boundary` + 经验卡 L0048 |
-| 有计费/配额的 Agent 平台：积分预留结算、取消、多租户准入 | 经验卡 L0049 + Rule `unknown-outcome-reconcile` |
-| 多实例 Agent 服务的会话单写、终态事件、先提交再派发 | 经验卡 L0050 + Skill `react-loop-settlement` |
+| 多租户运行时的限流、熔断、看门狗、探活 | Skill `runtime-stability-governor` |
+| 让 Agent 改业务状态（建任务、扣额度、推审、改配置、宣布完成） | Rule `action-compiler-boundary` |
+| 有计费/配额的 Agent 平台：积分预留结算、取消、多租户准入 | Rule `async-consistency`（backend 包）+ `unknown-outcome-reconcile` |
+| 多实例 Agent 服务的会话单写、终态事件、先提交再派发 | Rule `event-log-as-truth`（agent-runtime 包）+ Skill `react-loop-settlement` |
 | 流式接口的续接、去重、断线补洞 | Skill `streaming-agent-gateway` + 经验卡 L0054 |
 | 写「没调用 X」「没出现 Y」这类否定断言 | Rule `scorer-integrity` |
-| 意图模型分流、配置化路由、新旧实例混跑的配置变更 | 经验卡 L0055、L0051 |
-| 长会话的上下文压缩、外部记忆、业务多轮焦点 | Skill `context-window-management`（llm-agent 包）+ 经验卡 L0047 |
-| 给 Skill / 专家子 Agent / 工作流做能力装配、发现与委派 | Rule `agent-capability-grant` + 经验卡 L0061 |
-| 自动调用模型的任务、提示缓存、token 账单 | Rule `llm-cost-guard`（llm-agent 包）+ 经验卡 L0058–L0060 |
+| 意图模型分流、配置化路由、新旧实例混跑的配置变更 | Skill `runtime-stability-governor` 第 10 节 + 经验卡 L0051 |
+| 长会话的上下文压缩、外部记忆、业务多轮焦点 | Skill `context-window-management`（llm-agent 包） |
+| 给 Skill / 专家子 Agent / 工作流做能力装配、发现与委派 | Rule `agent-capability-grant` |
+| 自动调用模型的任务、提示缓存、token 账单 | Rule `llm-cost-guard`（llm-agent 包）+ 经验卡 L0060 |
 | 取数 + 判断 + 结论类的分析 Agent，单对象改批量 | Skill `analysis-skill-architecture`（llm-agent 包）+ 经验卡 L0060 |
-| 多层超时、人工确认窗口、子 Agent 共享期限 | 经验卡 L0062 + Rule `bounded-execution` |
+| 多层超时、人工确认窗口、子 Agent 共享期限 | Rule `bounded-execution`（agent-runtime 包）的「预算成链」 |
 | 判断某次 harness 改动到底有没有用 | Skill `agent-eval-guardrails` + 经验卡 L0066 |
-| 带修复循环的链路怎么判稳定、评测集和裁判怎么维护、牵引指标怎么选 | Skill `agent-eval-guardrails`（后三节）+ 经验卡 L0079 |
+| 带修复循环的链路怎么判稳定、评测集和裁判怎么维护、牵引指标怎么选 | Skill `agent-eval-guardrails`（后三节） |
 | 给对话 Agent 注入时间、位置、当前内容等动态上下文 | Rule `runtime-context-projection`（llm-agent 包） |
 | 调分类/审核/抽取类 Prompt 的准确率 | Skill `prompt-optimization-loop`（llm-agent 包） |
 | 复盘 AI 编码会话，决定该补知识、规则还是检查项 | Skill `agent-session-review`（harness-dev 包） |
@@ -47,7 +47,7 @@ metadata:
 | Agent 工具的错误信息怎么写 | 经验卡 L0070 + Rule `tool-contracts` |
 | 判断 Agent 任务是否真的完成、自动验收与放行 | Rule `completion-judgment` |
 | 让 Agent 自动修 bug、审 AI 给的修复方案 | Rule `fix-at-root`（core 包） |
-| Agent 账单超预期、做一次成本体检 | Skill `agent-cost-audit`（llm-agent 包）+ 经验卡 L0099 |
+| Agent 账单超预期、做一次成本体检 | Skill `agent-cost-audit`（llm-agent 包） |
 | Agent 宿主怎么保存「以后都允许」的授权 | Rule `agent-capability-grant` 的「持续授权按完整规则保存」 |
 | 本机会话追踪、用量记录怎么存、能不能给模型看 | Rule `event-log-as-truth`（agent-runtime 包） |
 | 搭 Skill 分发或市场：身份、冻结、原子发布 | Skill `skill-authoring` 的 references/skill-lifecycle.md 第 6 节 |

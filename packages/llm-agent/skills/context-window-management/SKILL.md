@@ -13,7 +13,7 @@ metadata:
 
 # context-window-management：上下文不是越压越好，而是需要时能找回
 
-与 Rule `model-visible-logged`（模型看到的东西可回放）和经验卡 L0044（恢复只认持久化事实）配合。
+与 Rule `model-visible-logged`（模型看到的东西可回放）和 Rule `human-in-the-loop`（恢复只认持久化事实）配合。
 
 ## 1. 先判断：摘要压缩够不够用
 
