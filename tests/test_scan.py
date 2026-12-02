@@ -83,6 +83,37 @@ class ScanRepoTest(unittest.TestCase):
             self.assertNotIn("Acme", str(payload))
             self.assertNotIn("ProjectX", str(payload))
 
+    def test_push_scans_only_commits_being_pushed(self):
+        with TempRepo() as root:
+            write(root, ".wskill/denylist.local.txt", "acme\n")
+            git(root, "init", "-q", "--bare", str(root / "remote.git"))
+            git(root, "remote", "add", "origin", str(root / "remote.git"))
+            write(root, ".gitignore", "remote.git/\n.wskill/\n")
+            write(root, "old.md", "acme was here before\n")  # 已推送的历史，pre-push 不再管
+            git(root, "add", ".")
+            git(root, "commit", "-q", "-m", "old")
+            git(root, "push", "-q", "origin", "main")
+            pushed = git(root, "rev-parse", "HEAD").strip()
+            write(root, "new.md", "mentions Acme\n")
+            git(root, "add", "new.md")
+            git(root, "commit", "-q", "-m", "add")
+            git(root, "rm", "-q", "new.md")
+            git(root, "commit", "-q", "-m", "drop it again")
+            head = git(root, "rev-parse", "HEAD").strip()
+            first = git(root, "rev-parse", "--short", "HEAD~1").strip()
+            stdin = f"refs/heads/main {head} refs/heads/main {pushed}\n"
+            code, payload = run_cli("scan", "--push", "--root", str(root), stdin=stdin)
+            self.assertEqual(code, 1)
+            self.assertEqual([d["path"] for d in payload["diagnostics"]], [f"new.md@{first}"])
+            # 新分支：远端没有这个引用，扫所有远端分支都没有的提交（同样只有那两个）
+            stdin = f"refs/heads/topic {head} refs/heads/topic {'0' * 40}\n"
+            code, payload = run_cli("scan", "--push", "--root", str(root), stdin=stdin)
+            self.assertEqual([d["path"] for d in payload["diagnostics"]], [f"new.md@{first}"])
+            # 删除远端分支：不扫
+            stdin = f"(delete) {'0' * 40} refs/heads/topic {head}\n"
+            code, payload = run_cli("scan", "--push", "--root", str(root), stdin=stdin)
+            self.assertEqual((code, payload["diagnostics"]), (0, []))
+
     def test_large_file_in_history_is_flagged_even_if_deleted(self):
         with TempRepo() as root:
             git(root, "checkout", "-q", "-b", "feature")

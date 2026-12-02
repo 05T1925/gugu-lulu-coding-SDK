@@ -45,6 +45,8 @@ class InitTest(unittest.TestCase):
             self.assertIn("AGENTS.local.md", ignore)
             hook = root / ".githooks" / "pre-commit"
             self.assertTrue(os.access(hook, os.X_OK))
+            self.assertTrue(os.access(root / ".githooks" / "pre-push", os.X_OK))
+            self.assertIn("wskill scan --push", (root / ".githooks" / "pre-push").read_text())
             self.assertEqual(git(root, "config", "core.hooksPath").strip(), ".githooks")
 
             code, payload = run_cli("init", str(root), "--apply")

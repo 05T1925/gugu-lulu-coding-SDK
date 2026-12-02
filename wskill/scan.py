@@ -6,6 +6,8 @@
 - ``since``：``<ref>..HEAD`` 范围内**每个提交**各自新增的行，加上每个提交的说明（提 MR / push 前用）。
   推上去的是每一个提交，不只是最终的净改动：中间提交加进来、后面又删掉的敏感词，历史里照样能看到
 - ``all``：所有被 Git 跟踪的文件的全部行（第一次接入时用）
+- ``push``：pre-push hook 用，从 stdin 读 Git 交给 hook 的「本地引用 本地提交 远端引用 远端提交」，
+  逐提交扫这次要推上去的每个提交（远端已有的不扫；新分支扫所有远端分支都没有的提交）
 
 命中只报文件、行号、类型和长度，**不打印命中的原文**，免得报告本身再泄露一次。
 某一行确实需要保留时，在行尾加注释 ``wskill-scan: ignore``。
@@ -18,6 +20,7 @@ from __future__ import annotations
 
 import fnmatch
 import re
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Iterator
@@ -132,8 +135,17 @@ def _parse_diff(diff: str) -> Iterator[AddedLine]:
             lineno += 1
 
 
-def added_lines(root: Path, mode: str, ref: str | None = None) -> Iterator[AddedLine]:
-    if mode == "staged":
+def added_lines(root: Path, mode: str, ref: str | None = None,
+                ranges: list[list[str]] | None = None) -> Iterator[AddedLine]:
+    if mode == "push":
+        seen: set[str] = set()
+        for revs in ranges or []:
+            for item in revs_lines(root, revs):
+                key = f"{item.commit}:{item.path}:{item.line}"
+                if key not in seen:  # 同一个提交出现在两个推送引用里，只报一次
+                    seen.add(key)
+                    yield item
+    elif mode == "staged":
         diff = run_git(root, ["diff", "--cached", "--unified=0", "--no-color", "--no-ext-diff", "--text"])
         yield from _parse_diff(diff)
     elif mode == "since":
@@ -156,14 +168,42 @@ def added_lines(root: Path, mode: str, ref: str | None = None) -> Iterator[Added
         raise ValueError(f"未知模式：{mode}")
 
 
-def commit_lines(root: Path, ref: str) -> Iterator[AddedLine]:
-    """``ref..HEAD`` 里逐个提交取：提交说明的每一行、该提交相对父提交新增的每一行。
+ZERO_SHA_RE = re.compile(r"^0+$")
 
-    不用 ``ref...HEAD`` 的净 diff：A 提交加进来、B 提交又删掉的行，净 diff 里看不到，推上去后历史里照样在。
+
+def push_ranges(root: Path, text: str) -> list[list[str]]:
+    """把 pre-push 的 stdin 变成要扫的提交范围（``git log`` / ``rev-list`` 的参数）。
+
+    每行是「本地引用 本地提交 远端引用 远端提交」。删除远端分支（本地提交全 0）不扫；
+    新分支（远端提交全 0）或远端提交本机没有时，扫所有远端分支都没有的提交。
+    """
+    ranges: list[list[str]] = []
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) != 4:
+            continue
+        _, local_sha, _, remote_sha = parts
+        if ZERO_SHA_RE.match(local_sha):
+            continue
+        known = not ZERO_SHA_RE.match(remote_sha) and bool(
+            run_git(root, ["rev-parse", "--verify", "--quiet", f"{remote_sha}^{{commit}}"], check=False).strip())
+        ranges.append([f"{remote_sha}..{local_sha}"] if known else [local_sha, "--not", "--remotes"])
+    return ranges
+
+
+def commit_lines(root: Path, ref: str) -> Iterator[AddedLine]:
+    """``ref..HEAD`` 里逐个提交取：提交说明的每一行、该提交相对父提交新增的每一行。"""
+    yield from revs_lines(root, [f"{ref}..HEAD"])
+
+
+def revs_lines(root: Path, revs: list[str]) -> Iterator[AddedLine]:
+    """给定提交范围里逐个提交取：提交说明的每一行、该提交相对父提交新增的每一行。
+
+    不用净 diff：A 提交加进来、B 提交又删掉的行，净 diff 里看不到，推上去后历史里照样在。
     合并提交只取说明（默认不展开合并的 diff，改动已在被合并的提交里扫过）。
     """
     log = run_git(root, ["log", "--reverse", "-p", "--unified=0", "--no-color", "--no-ext-diff", "--text",
-                         "--format=%x1e%h%x1f%B%x1d", f"{ref}..HEAD"])
+                         "--format=%x1e%h%x1f%B%x1d", *revs])
     for chunk in log.split("\x1e"):
         if not chunk.strip():
             continue
@@ -194,37 +234,22 @@ def file_lines(root: Path, rel: str) -> Iterator[AddedLine]:
 LARGE_FILE_LIMIT = 10 * 1024 * 1024
 
 
-def large_files(root: Path, mode: str, ref: str | None = None, limit: int = LARGE_FILE_LIMIT) -> list[Diagnostic]:
+def large_files(root: Path, mode: str, ref: str | None = None, limit: int = LARGE_FILE_LIMIT,
+                ranges: list[list[str]] | None = None) -> list[Diagnostic]:
     """大文件进了 Git 历史就删不掉：since 模式查范围内**每个提交**带进来的 blob，后面删掉也照报。
 
     LFS 指针只有几百字节，不会被报。staged / worktree 模式查待提交文件的大小。
     """
     diags: list[Diagnostic] = []
     if mode == "since" and ref:
-        out = run_git(root, ["rev-list", "--objects", f"{ref}..HEAD"])
-        seen: set[str] = set()
-        objects = []
-        for line in out.splitlines():
-            parts = line.split(" ", 1)
-            if len(parts) == 2 and parts[0] not in seen:
-                seen.add(parts[0])
-                objects.append(parts)
-        if objects:
-            import subprocess
-            payload = "\n".join(sha for sha, _ in objects) + "\n"
-            completed = subprocess.run(["git", "cat-file", "--batch-check=%(objectname) %(objecttype) %(objectsize)"],
-                                       cwd=root, input=payload, capture_output=True, text=True, check=False)
-            sizes = {}
-            for line in completed.stdout.splitlines():
-                sha, kind, size = (line.split() + ["", "", ""])[:3]
-                if kind == "blob" and size.isdigit():
-                    sizes[sha] = int(size)
-            for sha, path in objects:
-                if sizes.get(sha, 0) > limit:
-                    diags.append(Diagnostic(path, "large-file", f"有提交带进了 {sizes[sha] / 1048576:.1f}MB 的文件；"
-                                            "只加一个删除提交不够，历史里还在。改用 Git LFS 或外部存储，"
-                                            "并重写本分支未推送的提交"))
-    elif mode in ("staged", "worktree"):
+        return _large_blobs(root, [f"{ref}..HEAD"], limit)
+    if mode == "push":
+        found: dict[str, Diagnostic] = {}
+        for revs in ranges or []:
+            for diag in _large_blobs(root, revs, limit):
+                found.setdefault(diag.path, diag)
+        return list(found.values())
+    if mode in ("staged", "worktree"):
         names = run_git(root, ["diff", "--cached", "--name-only", "--diff-filter=AM"]).splitlines()
         if mode == "worktree":
             names += run_git(root, ["diff", "--name-only", "--diff-filter=AM"], check=False).splitlines()
@@ -235,6 +260,31 @@ def large_files(root: Path, mode: str, ref: str | None = None, limit: int = LARG
                 diags.append(Diagnostic(name, "large-file", f"{path.stat().st_size / 1048576:.1f}MB，超过 "
                                         f"{limit // 1048576}MB；进了历史就删不掉，改用 Git LFS 或外部存储"))
     return diags
+
+
+def _large_blobs(root: Path, revs: list[str], limit: int) -> list[Diagnostic]:
+    """范围内每个提交带进来的 blob 里，超过 ``limit`` 的。"""
+    out = run_git(root, ["rev-list", "--objects", *revs])
+    seen: set[str] = set()
+    objects = []
+    for line in out.splitlines():
+        parts = line.split(" ", 1)
+        if len(parts) == 2 and parts[0] not in seen:
+            seen.add(parts[0])
+            objects.append(parts)
+    if not objects:
+        return []
+    payload = "\n".join(sha for sha, _ in objects) + "\n"
+    completed = subprocess.run(["git", "cat-file", "--batch-check=%(objectname) %(objecttype) %(objectsize)"],
+                               cwd=root, input=payload, capture_output=True, text=True, check=False)
+    sizes = {}
+    for line in completed.stdout.splitlines():
+        sha, kind, size = (line.split() + ["", "", ""])[:3]
+        if kind == "blob" and size.isdigit():
+            sizes[sha] = int(size)
+    return [Diagnostic(path, "large-file", f"有提交带进了 {sizes[sha] / 1048576:.1f}MB 的文件；"
+                       "只加一个删除提交不够，历史里还在。改用 Git LFS 或外部存储，并重写本分支未推送的提交")
+            for sha, path in objects if sizes.get(sha, 0) > limit]
 
 
 def scan(lines: Iterable[AddedLine], denylist: list[str], exclude: Iterable[str] = ()) -> tuple[list[Diagnostic], int]:

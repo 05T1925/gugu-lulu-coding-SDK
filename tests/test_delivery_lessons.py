@@ -125,6 +125,59 @@ class LessonTest(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertEqual(payload["line"], "本轮合并数量 0，相比上一轮（3 张）是否递减：是")
 
+    def test_ledger_counts_zero_rounds_and_checks_git(self):
+        def commit(root, message):
+            git(root, "add", "-A")
+            git(root, "commit", "-q", "-m", message)
+
+        with TempRepo() as root:
+            folder = root / "notes" / "lessons"
+            for n in range(1, 10):
+                write(root, f"notes/lessons/L{n:04d}-c{n}.md", f"---\nid: L{n:04d}\n---\n")
+            commit(root, "feat: 9 张卡")
+            for n in (1, 2, 3):
+                (folder / f"L{n:04d}-c{n}.md").unlink()
+            commit(root, "refactor: 第一轮删 3 张")
+            # 没有台账时，--record 从头建：把 Git 里还没登记的删卡算作这一轮
+            code, payload = run_cli("lesson", "churn", "--record", "--note", "首轮", "--root", str(root))
+            self.assertEqual(code, 0)
+            self.assertEqual(payload["recorded"]["removed"], ["L0001", "L0002", "L0003"])
+            # 下一轮一张没删也登记：0 张的轮次占一轮
+            code, payload = run_cli("lesson", "churn", "--record", "--root", str(root))
+            self.assertEqual(payload["line"], "本轮合并数量 0，相比上一轮（3 张）是否递减：是")
+            self.assertEqual(payload["recorded"]["round"], 2)
+            # 第三轮删 4 张：和上一轮（0 张）比，而不是和最近一个删过卡的提交（3 张）比
+            for n in (4, 5, 6, 7):
+                (folder / f"L{n:04d}-c{n}.md").unlink()
+            code, payload = run_cli("lesson", "churn", "--worktree", "--root", str(root))
+            self.assertEqual(payload["line"], "本轮合并数量 4，相比上一轮（0 张）是否递减：否")
+            self.assertFalse(payload["stop"])  # 上一轮 0 张不算「在审计且没递减」
+            ledger = lessons.load_ledger(folder)
+            self.assertEqual([r["round"] for r in ledger], [1, 2])
+            # 台账记了 Git 里没删过的卡：以 Git 为准，报错
+            data = json.loads((folder / lessons.LEDGER_NAME).read_text(encoding="utf-8"))
+            data["rounds"][0]["removed"].append("L0009")
+            (folder / lessons.LEDGER_NAME).write_text(json.dumps(data), encoding="utf-8")
+            code, payload = run_cli("lesson", "churn", "--root", str(root))
+            self.assertEqual(code, 1)
+            self.assertEqual([d["code"] for d in payload["diagnostics"]], ["LEDGER_MISMATCH"])
+            # 轮次号乱序：台账无效
+            data["rounds"][1]["round"] = 1
+            (folder / lessons.LEDGER_NAME).write_text(json.dumps(data), encoding="utf-8")
+            code, payload = run_cli("lesson", "churn", "--root", str(root))
+            self.assertEqual((code, payload["error"]["code"]), (2, "LEDGER_INVALID"))
+
+    def test_ledger_stop_rule(self):
+        def row(n, removed):
+            return {"round": n, "removed": removed}
+        events = [lessons.ChurnRound("c", "s", removed=[f"L{n:04d}" for n in range(1, 9)])]
+        ledger = [row(1, ["L0001", "L0002"]), row(2, ["L0003", "L0004", "L0005"])]
+        verdict = lessons.ledger_verdict(events, ledger)
+        self.assertEqual(verdict["current"]["count"], 3)   # L0006–L0008 还没登记，算本轮
+        self.assertTrue(verdict["stop"])                   # 2 → 3 → 3：连续两轮未递减
+        verdict = lessons.ledger_verdict(events[:0], [row(1, []), row(2, [])])
+        self.assertFalse(verdict["stop"])                  # 连续 0 张不是「标准放宽」
+
 
 class FlowTest(unittest.TestCase):
     def test_stage_machine_blocks_unfilled_and_gates_close(self):

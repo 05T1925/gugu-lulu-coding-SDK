@@ -29,7 +29,7 @@ metadata:
 
 ## 怎么查
 
-- 提交前：`wskill scan --staged`（`wskill init` 装的 pre-commit hook 会自动跑）
+- 提交前：`wskill scan --staged`（`wskill init` 装的 pre-commit hook 会自动跑）；推送前：`wskill init` 装的 pre-push hook 自动跑 `wskill scan --push`，逐提交扫要推上去的提交
 - 提 MR、推送前：`wskill scan --since origin/main`。它逐个提交扫新增的行和提交说明：推上去的是每一个提交，中间提交带进来、后面又删掉的词，净 diff 里看不到，历史里照样在。
 - 敏感词清单放 `.wskill/denylist.local.txt`，这个文件本身不进 Git。清单里新加了词，对已经推送的历史从第一个提交起跑一次 `wskill scan --since <首个提交>`，确认历史里有没有。
 

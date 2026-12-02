@@ -83,7 +83,7 @@ wskill lesson new --title "worktree 只隔离工作目录，hooks 和 config 是
 
 反方向同样要做：卡片的内容已经完整写进 Rule 或 Skill 后，把卡片独有的细节并进去，再删卡，不让两份并存；被合并的卡在目标里留一句「由原 L0xxx 并入」作溯源。删卡后跑 `wskill check`，正文里还指向它的引用会报 `DANGLING_REF`；标了「由原 Lxxxx 并入」却没删的卡会报 `MERGED_CARD_PRESENT`；一个文件吸收 4 张及以上会报 `MERGE_TARGET_HEAVY`，提示回看是否该拆回。
 
-成批找重叠、合并删卡（存量审计）时，每轮按 `references/audit-record-template.md` 写记录。结论必须有一行「本轮合并数量 X，相比上一轮（Y 张）是否递减」，数用 `wskill lesson churn --worktree` 从 Git 历史算。连续两轮没有递减就必须停止存量审计，不找借口继续：删卡数上升更可能是合并标准放宽了，而不是重复变多了。
+成批找重叠、合并删卡（存量审计）时，每轮按 `references/audit-record-template.md` 写记录。结论必须有一行「本轮合并数量 X，相比上一轮（Y 张）是否递减」，数用 `wskill lesson churn --worktree` 从 Git 历史算，收尾时 `--record` 登记进轮次台账（0 张也登记，「上一轮」才不会被跳过）。连续两轮没有递减就必须停止存量审计，不找借口继续：删卡数上升更可能是合并标准放宽了，而不是重复变多了。
 
 ## 修剪：经验也要有出口
 

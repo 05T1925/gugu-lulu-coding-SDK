@@ -14,7 +14,7 @@
 开发纪律::
 
     wskill rules [--profile 文件|-]        按任务画像选出必须读的 Rule
-    wskill scan --staged|--worktree|--since REF|--all     敏感信息与大文件扫描
+    wskill scan --staged|--worktree|--since REF|--all|--push   敏感信息与大文件扫描（--push 供 pre-push hook）
     wskill gate [--base REF] [--all] [--only 名] [--dry-run] [--fresh]   按改动路径跑验证门禁；--fresh 只看证据是否覆盖当前代码
     wskill init [目录] [--apply] [--no-hooks] [--claude]   给项目铺 Agent 工作台骨架
     wskill install [--host claude,codex] [--bin] [--apply] [--uninstall]   把投影的 Skill 装到各宿主
@@ -24,7 +24,7 @@
     wskill delivery list|create|update|show|close         交付记录
     wskill flow start|status|advance 名字 [--workflow W] [--approved-by 人]   阶段状态机（人工门禁阶段要放行人）
     wskill decide 名字 < decision.json / wskill decisions 名字   决策账本
-    wskill lesson new|list|churn [--worktree]              经验卡片；churn 统计每轮删卡数与存量审计停止条件
+    wskill lesson new|list|churn [--worktree] [--record]   经验卡片；churn 统计每轮删卡数与存量审计停止条件
     wskill fingerprint < plan.json / wskill redact < data  计划指纹、脱敏
 """
 
@@ -340,7 +340,10 @@ def cmd_rules(args: argparse.Namespace) -> int:
 
 def cmd_scan(args: argparse.Namespace) -> int:
     root = _root(args, (".git",))
-    if args.worktree:
+    ranges = None
+    if args.push:
+        mode, ref = "push", None
+    elif args.worktree:
         mode, ref = "worktree", None
     elif args.since is not None:
         mode, ref = "since", args.since
@@ -363,9 +366,12 @@ def cmd_scan(args: argparse.Namespace) -> int:
             cfg = {}
     exclude = list(cfg.get("scan", {}).get("exclude", [])) + list(args.exclude or [])
     try:
-        diags, count = scan.scan(scan.added_lines(root, mode, ref), denylist, exclude)
+        if mode == "push":
+            ranges = scan.push_ranges(root, sys.stdin.read())
+            report.data["ranges"] = [" ".join(revs) for revs in ranges]
+        diags, count = scan.scan(scan.added_lines(root, mode, ref, ranges), denylist, exclude)
         if not args.no_size:
-            diags += scan.large_files(root, mode, ref)
+            diags += scan.large_files(root, mode, ref, ranges=ranges)
     except (RuntimeError, ValueError) as error:
         report.extend([Diagnostic("scan", "SCAN_FAILED", str(error))])
         emit(report.to_dict(), args.json, [str(error)])
@@ -552,28 +558,61 @@ def cmd_lesson(args: argparse.Namespace) -> int:
 
 
 def _lesson_churn(root: Path, folder: Path, args: argparse.Namespace) -> int:
-    """存量审计每轮必看：删卡数从 Git 历史算，连续两轮不递减就必须停。"""
+    """存量审计每轮必看：删卡数从 Git 历史算；有轮次台账时按台账分轮（含 0 张的轮次），连续两轮不递减就必须停。"""
     report = Report("lesson churn")
     try:
-        rounds = lessons.churn(folder, include_worktree=args.worktree)
+        git_rounds = lessons.churn(folder, include_worktree=args.worktree or args.record)
+        ledger = lessons.load_ledger(folder)
     except RuntimeError as error:
         return _fail("lesson churn", "GIT_FAILED", str(error), args.json, 2)
-    verdict = lessons.audit_verdict(rounds)
-    line = lessons.verdict_line(verdict["current"])
+    except ValueError as error:
+        return _fail("lesson churn", "LEDGER_INVALID", str(error), args.json, 2)
+    if ledger is None:
+        if args.record:
+            ledger = []
+            verdict = lessons.ledger_verdict(git_rounds, ledger)
+        else:
+            verdict = lessons.audit_verdict(git_rounds)
+            verdict["ledger"] = False
+    else:
+        verdict = lessons.ledger_verdict(git_rounds, ledger)
+    rel = relpath(folder / lessons.LEDGER_NAME, root)
+    if verdict.get("unknown"):
+        report.extend([Diagnostic(rel, "LEDGER_MISMATCH",
+                                  f"台账记了删除、Git 历史里却没删过：{'、'.join(verdict['unknown'])}；"
+                                  "删卡数以 Git 为准，改台账")])
     if verdict["stop"]:
         report.extend([Diagnostic(relpath(folder, root), "LESSON_AUDIT_STOP",
                                   f"连续 {verdict['streak']} 轮删卡数没有递减：必须停止存量审计，"
                                   "本轮只收尾已开始的改动，不再找新的合并候选")])
-    report.data.update({**verdict, "line": line})
-    lines = ["删过卡的轮次（按时间）："]
-    for row in verdict["rounds"]:
-        trend = "—" if row["decreasing"] is None else ("递减" if row["decreasing"] else "未递减")
-        lines.append(f"  {row['commit']:<9} 删 {row['count']:>3} 张  上一轮 {row['previous'] if row['previous'] is not None else '—':>3}"
-                     f"  {trend}  {row['subject'][:40]}")
-    if verdict["restored"]:
-        lines.append(f"拆回的卡（删后又恢复，不抵扣删卡数）：{'、'.join(verdict['restored'])}")
+    line = lessons.verdict_line(verdict["current"])
+    recorded = None
+    if args.record and report.ok:
+        recorded = lessons.record_round(folder, verdict, args.note or "")
+    report.data.update({**verdict, "line": line, "recorded": recorded})
+    if verdict.get("ledger"):
+        lines = [f"审计轮次（台账 {rel}）："]
+        for row in verdict["rounds"]:
+            trend = "—" if row["decreasing"] is None else ("递减" if row["decreasing"] else "未递减")
+            prev = row["previous"] if row["previous"] is not None else "—"
+            extra = f"  拆回 {'、'.join(row['restored'])}" if row["restored"] else ""
+            lines.append(f"  第 {row['round']:>2} 轮  删 {row['count']:>3} 张  上一轮 {prev:>3}  {trend}{extra}")
+        current = verdict["current"]
+        pending = "、".join(current["removed"]) or "无"
+        lines.append(f"本轮（第 {current['round']} 轮，未登记）：删 {current['count']} 张（{pending}）"
+                     + (f"，拆回 {'、'.join(current['restored'])}" if current["restored"] else ""))
+    else:
+        lines = ["删过卡的提交（按时间；没有轮次台账，0 张的轮次看不到，建议用 --record 建台账）："]
+        for row in verdict["rounds"]:
+            trend = "—" if row["decreasing"] is None else ("递减" if row["decreasing"] else "未递减")
+            prev = row["previous"] if row["previous"] is not None else "—"
+            lines.append(f"  {row['commit']:<9} 删 {row['count']:>3} 张  上一轮 {prev:>3}  {trend}  {row['subject'][:40]}")
+        if verdict["restored"]:
+            lines.append(f"拆回的卡（删后又恢复，不抵扣删卡数）：{'、'.join(verdict['restored'])}")
     lines.append(line)
     lines.extend(item.render() for item in report.diagnostics)
+    if recorded is not None:
+        lines.append(f"已登记第 {recorded['round']} 轮到 {rel}")
     lines.append("结论：" + ("必须停止存量审计" if verdict["stop"] else "未触发停止条件"))
     emit(report.to_dict(), args.json, lines)
     return 0 if report.ok else 1
@@ -663,6 +702,7 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--worktree", action="store_true", help="全部未提交改动 + 未跟踪文件")
     g.add_argument("--since", metavar="REF", help="REF...HEAD 新增的行和提交")
     g.add_argument("--all", action="store_true", help="所有被跟踪文件")
+    g.add_argument("--push", action="store_true", help="pre-push 用：从 stdin 读要推送的引用，逐提交扫要推上去的提交")
     p.add_argument("--deny", action="append", help="额外敏感词，可重复")
     p.add_argument("--exclude", action="append", help="排除的路径通配，可重复")
     p.add_argument("--no-size", action="store_true", help="不查大文件")
@@ -720,6 +760,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("action", choices=("new", "list", "churn"))
     p.add_argument("words", nargs="*", help="list 的关键词")
     p.add_argument("--worktree", action="store_true", help="churn 把未提交的改动算作本轮")
+    p.add_argument("--record", action="store_true", help="churn 把本轮（含 0 张）登记进 notes/lessons/audit-rounds.json")
+    p.add_argument("--note", help="churn --record 时这一轮的说明")
     p.add_argument("--title")
     p.add_argument("--kind", choices=materials.LESSON_KINDS)
     p.add_argument("--tags", help="逗号分隔")

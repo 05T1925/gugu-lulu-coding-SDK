@@ -60,10 +60,12 @@ echo '{"operations":["code-change","call-external"],"languages":["java"],"surfac
 ## scan
 
 ```bash
-wskill scan --staged | --worktree | --since REF | --all  [--deny 词] [--exclude 通配] [--no-size]
+wskill scan --staged | --worktree | --since REF | --all | --push  [--deny 词] [--exclude 通配] [--no-size]
 ```
 
 查四类：本机绝对路径（test/example 等占位名除外）、固定格式密钥、`.wskill/denylist.local.txt` 里的敏感词、超过 10MB 的文件。只报位置和类型，不打印原文；行尾加 `wskill-scan: ignore` 可豁免。
+
+`--push` 给 pre-push hook 用：从 stdin 读 Git 交给 hook 的「本地引用 本地提交 远端引用 远端提交」，逐提交扫这次要推上去的提交（远端已有的不扫；新分支或远端提交本机没有时，扫所有远端分支都没有的提交；删除远端分支不扫）。
 
 `--since REF` 逐个提交扫 `REF..HEAD`：每个提交相对父提交新增的行、每个提交的说明、每个提交带进的 blob 大小。推上去的是每一个提交，不只是最终的净改动——中间提交加进来、后面又删掉的敏感词，净 diff 里看不到，历史里照样在。命中位置写成 `路径@短提交号:行`，提交说明写成 `:提交说明@短提交号:行`；合并提交只扫说明。
 
@@ -94,10 +96,10 @@ wskill decisions 名字
 ```bash
 wskill lesson new --title "..." --kind pitfall --tags a,b
 wskill lesson list [关键词] [--kind 类型]
-wskill lesson churn [--worktree]   # 存量审计：每轮删卡数与停止条件
+wskill lesson churn [--worktree] [--record [--note 说明]]   # 存量审计：每轮删卡数与停止条件；--record 登记本轮
 ```
 
-`lesson churn` 从 Git 历史逐提交统计经验卡目录的删除、新增和拆回（删后又恢复的号；同号改文件名不算删），只把删过卡的提交当作审计轮次，输出每轮删卡数、上一轮的数、是否递减，以及审计记录里必须原样抄的一行「本轮合并数量 X，相比上一轮（Y 张）是否递减：是/否」。`--worktree` 把未提交的改动算作本轮。连续两轮删卡数没有递减（`lessons.AUDIT_STOP_STREAK`）报 `LESSON_AUDIT_STOP` 并以 1 退出：必须停止存量审计。没删卡的提交不进序列，不能打断「连续不递减」。记录模板见 `packages/core/skills/experience-capture/references/audit-record-template.md`。库函数：`lessons.churn`、`lessons.audit_verdict`、`lessons.verdict_line`。
+`lesson churn` 从 Git 历史逐提交统计经验卡目录的删除、新增和拆回（删后又恢复的号；同号改文件名不算删）。有轮次台账 `notes/lessons/audit-rounds.json` 时按台账分轮，0 张的轮次也占一轮；Git 里删了却没登记的卡算作本轮；台账记了而 Git 里没删过的报 `LEDGER_MISMATCH`（error），台账格式不对或轮次号不递增报 `LEDGER_INVALID`。`--record` 把本轮追加进台账（没有台账时新建）。没有台账时退回旧做法：只把删过卡的提交当作审计轮次，输出每轮删卡数、上一轮的数、是否递减，以及审计记录里必须原样抄的一行「本轮合并数量 X，相比上一轮（Y 张）是否递减：是/否」。`--worktree` 把未提交的改动算作本轮。连续两轮删卡数没有递减（`lessons.AUDIT_STOP_STREAK`；0 张的轮次不计入）报 `LESSON_AUDIT_STOP` 并以 1 退出：必须停止存量审计。记录模板见 `packages/core/skills/experience-capture/references/audit-record-template.md`。库函数：`lessons.churn`、`lessons.audit_verdict`、`lessons.load_ledger`、`lessons.ledger_verdict`、`lessons.record_round`、`lessons.verdict_line`。
 
 工作流定义在 `spec/workflows.json`；`human_gates` 列出的阶段是人工门禁（默认：feature 的 design/verify、bugfix 的 fix、refactor 的 design、agent-build 的 contract/verify），推进时没有 `--approved-by` 就报 `HUMAN_GATE`。放行人必须是明确同意的用户，Agent 不得自己填。每次推进追加到交付目录的 `flow-history.jsonl`。决策 type：design / review / test-judgment / root-cause / scope / authorize / risk-accept / other；action：accept / reject / rollback / skip / pass / block / fix / defer / escalate。
 
@@ -107,6 +109,8 @@ wskill lesson churn [--worktree]   # 存量审计：每轮删卡数与停止条�
 wskill init [目录] [--apply] [--no-hooks] [--claude]
 wskill install [--host claude,codex,agents,workbuddy] [--only 名]... [--bin] [--apply] [--uninstall]
 ```
+
+init 在 Git 仓库里装两个 hook（`.githooks/`，并设 `core.hooksPath`；项目已设别的 hooksPath 时不改，记 finding）：pre-commit 跑 `wskill scan --staged`，pre-push 跑 `wskill scan --push`。没装 wskill 时两个 hook 都只提示、不拦。
 
 install 把本仓**投影出来的** `.agents/skills/*` 软链到各宿主目录；取消选择后再 `install --apply` 会清掉不再投影的、指向本仓的软链。宿主目录可用 `WSKILL_HOST_CLAUDE` 等环境变量覆盖。
 

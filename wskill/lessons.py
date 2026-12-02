@@ -17,7 +17,9 @@ frontmatter 必填 ``id``、``title``、``date``、``kind``，建议填 ``tags``
 
 from __future__ import annotations
 
+import json
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -30,6 +32,8 @@ TRACE_RE = re.compile(r"原 L(\d{4,})")
 CARD_FILE_RE = re.compile(r"^(L\d{4,})-.*\.md$")
 # 存量审计的硬约束：连续这么多轮删卡数没有递减，就必须停止存量审计
 AUDIT_STOP_STREAK = 2
+# 存量审计轮次台账：每轮一条，含 0 张的轮次；没有它，「上一轮」只能按删过卡的提交猜
+LEDGER_NAME = "audit-rounds.json"
 SKIP_DIRS = {".git", "node_modules", ".venv", "dist"}
 
 TEMPLATE = """---
@@ -208,4 +212,72 @@ def verdict_line(current: dict) -> str:
     if previous is None:
         return f"本轮合并数量 {current['count']}，没有上一轮可比"
     answer = "是" if current.get("decreasing") else "否"
+    if current["count"] == 0 and previous == 0:
+        answer += "（两轮都是 0 张，没有在做存量审计）"
     return f"本轮合并数量 {current['count']}，相比上一轮（{previous} 张）是否递减：{answer}"
+
+
+
+# ---------------------------------------------------------------- 审计轮次台账
+
+def load_ledger(folder: Path) -> list[dict] | None:
+    """读 ``notes/lessons/audit-rounds.json``；没有这个文件返回 None（退回按提交算轮次）。"""
+    path = folder / LEDGER_NAME
+    if not path.is_file():
+        return None
+    data = json.loads(path.read_text(encoding="utf-8"))
+    rounds = data.get("rounds") if isinstance(data, dict) else None
+    if not isinstance(rounds, list):
+        raise ValueError(f"{LEDGER_NAME} 需要 {{\"rounds\": [...]}}")
+    for item in rounds:
+        if not (isinstance(item, dict) and isinstance(item.get("round"), int)
+                and isinstance(item.get("removed"), list)
+                and all(isinstance(card, str) and re.fullmatch(r"L\d{4,}", card) for card in item["removed"])):
+            raise ValueError(f"{LEDGER_NAME} 每轮要有整数 round 和卡号列表 removed：{item!r}")
+    numbers = [item["round"] for item in rounds]
+    if numbers != sorted(set(numbers)):
+        raise ValueError(f"{LEDGER_NAME} 的轮次号要递增且不重复：{numbers}")
+    return rounds
+
+
+def ledger_verdict(git_rounds: list[ChurnRound], ledger: list[dict], streak: int = AUDIT_STOP_STREAK) -> dict:
+    """按台账算「本轮 / 上一轮」。删卡数仍以 Git 为准：台账里的卡号必须真的在历史里删过，
+    Git 删了却没记进任何一轮的卡算作本轮（还没登记）。0 张的轮次照样占一轮。"""
+    events = Counter(card for item in git_rounds for card in item.removed)
+    recorded = Counter(card for item in ledger for card in item["removed"])
+    unknown = sorted((recorded - events).elements())
+    pending = sorted((events - recorded).elements())
+    restored_git = [card for item in git_rounds for card in item.restored]
+    restored_recorded = {card for item in ledger for card in item.get("restored", [])}
+    pending_restored = [card for card in restored_git if card not in restored_recorded]
+    rows, previous = [], None
+    for item in ledger:
+        count = len(item["removed"])
+        rows.append({"round": item["round"], "count": count, "previous": previous,
+                     "decreasing": None if previous is None else count < previous,
+                     "restored": item.get("restored", []), "note": item.get("note", "")})
+        previous = count
+    next_round = (ledger[-1]["round"] + 1) if ledger else 1
+    current = {"round": next_round, "commit": "（未登记）", "count": len(pending), "previous": previous,
+               "decreasing": None if previous is None else len(pending) < previous,
+               "removed": pending, "restored": pending_restored}
+    sequence = rows + ([current] if pending else [])
+    tail = sequence[-streak:] if streak > 0 else []
+    # 0 张的轮次没有在做存量审计，「不递减」不计入停止条件（否则只要连着两轮不合并就永远报停）
+    stop = len(tail) == streak and all(row["decreasing"] is False and row["count"] > 0 for row in tail)
+    return {"rounds": rows, "current": current, "stop": stop, "streak": streak,
+            "unknown": unknown, "restored": restored_git, "ledger": True}
+
+
+def record_round(folder: Path, verdict: dict, note: str = "") -> dict:
+    """把本轮（未登记的删卡与拆回）写进台账，0 张也写。返回写入的那一条。"""
+    path = folder / LEDGER_NAME
+    data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"version": 1, "rounds": []}
+    current = verdict["current"]
+    entry = {"round": current["round"], "date": date.today().isoformat(), "removed": current["removed"],
+             "restored": current["restored"]}
+    if note:
+        entry["note"] = note
+    data.setdefault("rounds", []).append(entry)
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return entry

@@ -1,4 +1,4 @@
-"""给一个项目铺 Agent 工作台骨架：AGENTS.md、.wskill/gate.json、提交前扫描 hook、.gitignore 条目。
+"""给一个项目铺 Agent 工作台骨架：AGENTS.md、.wskill/gate.json、提交前与推送前扫描 hook、.gitignore 条目。
 
 原则：
 - 先计划后执行：默认 ``--dry-run`` 只列出会做什么；``--apply`` 才写。
@@ -161,15 +161,18 @@ def build_plan(root: Path, hooks: bool, claude: bool) -> tuple[Plan, dict[str, s
             plan.findings.append("不是 Git 仓库，跳过 hook 安装")
         else:
             _, current = _git(root, "config", "--get", "core.hooksPath")
-            hook_rel = ".githooks/pre-commit"
             if current and current.rstrip("/") != ".githooks":
-                plan.findings.append(f"项目已设 core.hooksPath={current}，不改；可把 `wskill scan --staged` 加进现有 hook")
+                plan.findings.append(f"项目已设 core.hooksPath={current}，不改；可把 `wskill scan --staged` 加进现有 "
+                                     "pre-commit、`wskill scan --push` 加进现有 pre-push")
             else:
-                if (root / hook_rel).exists():
-                    plan.add("skip", hook_rel, "已存在，不覆盖")
-                else:
-                    plan.add("create", hook_rel, "提交前扫描暂存区新增行")
-                    contents[hook_rel] = (templates / "pre-commit.tmpl").read_text(encoding="utf-8")
+                for name, note in (("pre-commit", "提交前扫描暂存区新增行"),
+                                   ("pre-push", "推送前逐提交扫描要推上去的提交（新增行、提交说明、大文件）")):
+                    hook_rel = f".githooks/{name}"
+                    if (root / hook_rel).exists():
+                        plan.add("skip", hook_rel, "已存在，不覆盖")
+                    else:
+                        plan.add("create", hook_rel, note)
+                        contents[hook_rel] = (templates / f"{name}.tmpl").read_text(encoding="utf-8")
                 if not current:
                     plan.add("git-config", "core.hooksPath", ".githooks")
     if not stacks:

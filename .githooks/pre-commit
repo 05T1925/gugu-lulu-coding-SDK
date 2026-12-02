@@ -10,7 +10,9 @@ repo_root=$(git rev-parse --show-toplevel)
   exit 1
 }
 
-if git diff --cached --name-only | grep -qE '^(skills|rules|notes)/'; then
+# 物料在 packages/ 和 notes/ 下；检查器本身（wskill/materials.py 等）改了也要跑。
+# 2026-12 之前这里匹配的是旧布局 skills|rules|notes，packages/ 下的改动一直没被检查。
+if git diff --cached --name-only | grep -qE '^(packages|notes|spec)/|^wskill\.config\.json$|^wskill/(materials|frontmatter|lessons)\.py$'; then
   "$repo_root/bin/wskill" check || {
     echo "提交被拦下：物料格式检查没通过" >&2
     exit 1

@@ -1,0 +1,12 @@
+#!/bin/sh
+# 本仓推送前检查：逐个提交扫描这次要推上去的提交（新增行 + 提交说明 + 大文件）。
+# 推上去的是每一个提交，不只是最终状态：中间提交带进来、后来又删掉的敏感词，历史里照样能看到。
+set -u
+
+repo_root=$(git rev-parse --show-toplevel)
+
+"$repo_root/bin/wskill" scan --push || {
+  echo "推送被拦下：要推送的提交里含敏感信息或大文件。改写这些未推送的提交后再推；确需保留的行在行尾加注释 wskill-scan: ignore" >&2
+  exit 1
+}
+exit 0

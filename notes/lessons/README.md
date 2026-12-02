@@ -6,6 +6,7 @@
 wskill lesson new --title "..." --kind pitfall --tags git,worktree
 wskill lesson list [关键词] [--kind pattern|pitfall|rule|tool|decision]
 wskill lesson churn [--worktree]   # 每轮删卡数；连续两轮不递减就必须停止存量审计
+wskill lesson churn --record       # 收尾时把本轮登记进 audit-rounds.json（0 张也登记）
 ```
 
 存量审计（成批合并删卡）每轮按 `packages/core/skills/experience-capture/references/audit-record-template.md` 写记录。
