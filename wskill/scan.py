@@ -3,7 +3,8 @@
 四种取行方式：
 - ``staged``：暂存区相对 HEAD 新增的行（pre-commit 用）
 - ``worktree``：未提交改动（暂存 + 未暂存）新增的行，加上未跟踪文件的全部行（交付前自查用）
-- ``since``：``<ref>...HEAD`` 新增的行（提 MR / push 前用）
+- ``since``：``<ref>..HEAD`` 范围内**每个提交**各自新增的行，加上每个提交的说明（提 MR / push 前用）。
+  推上去的是每一个提交，不只是最终的净改动：中间提交加进来、后面又删掉的敏感词，历史里照样能看到
 - ``all``：所有被 Git 跟踪的文件的全部行（第一次接入时用）
 
 命中只报文件、行号、类型和长度，**不打印命中的原文**，免得报告本身再泄露一次。
@@ -57,6 +58,14 @@ class AddedLine:
     path: str
     line: int
     text: str
+    commit: str = ""  # since 模式下这一行是哪个提交带进来的（短号）
+
+    @property
+    def where(self) -> str:
+        return f"{self.path}@{self.commit}" if self.commit else self.path
+
+
+COMMIT_MESSAGE_PATH = ":提交说明"
 
 
 def load_denylist(root: Path, extra: Iterable[str] = ()) -> list[str]:
@@ -130,8 +139,7 @@ def added_lines(root: Path, mode: str, ref: str | None = None) -> Iterator[Added
     elif mode == "since":
         if not ref:
             raise ValueError("since 模式需要 ref")
-        diff = run_git(root, ["diff", f"{ref}...HEAD", "--unified=0", "--no-color", "--no-ext-diff", "--text"])
-        yield from _parse_diff(diff)
+        yield from commit_lines(root, ref)
     elif mode == "worktree":
         diff = run_git(root, ["diff", "HEAD", "--unified=0", "--no-color", "--no-ext-diff", "--text"], check=False)
         if not diff:
@@ -146,6 +154,26 @@ def added_lines(root: Path, mode: str, ref: str | None = None) -> Iterator[Added
                 yield from file_lines(root, rel)
     else:
         raise ValueError(f"未知模式：{mode}")
+
+
+def commit_lines(root: Path, ref: str) -> Iterator[AddedLine]:
+    """``ref..HEAD`` 里逐个提交取：提交说明的每一行、该提交相对父提交新增的每一行。
+
+    不用 ``ref...HEAD`` 的净 diff：A 提交加进来、B 提交又删掉的行，净 diff 里看不到，推上去后历史里照样在。
+    合并提交只取说明（默认不展开合并的 diff，改动已在被合并的提交里扫过）。
+    """
+    log = run_git(root, ["log", "--reverse", "-p", "--unified=0", "--no-color", "--no-ext-diff", "--text",
+                         "--format=%x1e%h%x1f%B%x1d", f"{ref}..HEAD"])
+    for chunk in log.split("\x1e"):
+        if not chunk.strip():
+            continue
+        header, _, diff = chunk.partition("\x1d")
+        short, _, message = header.partition("\x1f")
+        for index, text in enumerate(message.strip("\n").splitlines(), start=1):
+            yield AddedLine(COMMIT_MESSAGE_PATH, index, text, short)
+        for item in _parse_diff(diff):
+            item.commit = short
+            yield item
 
 
 def file_lines(root: Path, rel: str) -> Iterator[AddedLine]:
@@ -219,5 +247,5 @@ def scan(lines: Iterable[AddedLine], denylist: list[str], exclude: Iterable[str]
             continue
         count += 1
         for kind, length in scan_line(item.text, denylist):
-            diags.append(Diagnostic(item.path, kind, f"命中 {kind}（长度 {length}），原文不打印", line=item.line))
+            diags.append(Diagnostic(item.where, kind, f"命中 {kind}（长度 {length}），原文不打印", line=item.line))
     return diags, count

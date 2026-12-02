@@ -170,6 +170,18 @@ class LibraryTest(unittest.TestCase):
             self.assertIn(("L0002", "MERGED_CARD_PRESENT"), codes)
             self.assertNotIn(("L0002", "DANGLING_REF"), codes)
 
+    def test_merge_target_heavy(self):
+        with TempRepo(git_init=False) as root:
+            body = ("---\nid: L0009\ntitle: t\ndate: \"2026-12-02\"\nkind: pattern\ntags: [x]\nsource: s\n---\n\n"
+                    "## 背景\n\na（由原 L0001、L0002 并入）\n\n## 要点\n\n- b（由原 L0003 并入）\n\n"
+                    "## 证据\n\n- c\n\n## 怎么用\n\n- d\n")
+            write(root, "notes/lessons/L0009-three.md", body)
+            write(root, "notes/lessons/L0010-four.md", body.replace("L0009", "L0010").replace(
+                "- c\n", "- c（由原 L0004 并入）\n"))
+            library = materials.load_library(root)
+            heavy = [(d.path.split("/")[-1][:5], d.level) for d in library.diagnostics if d.code == "MERGE_TARGET_HEAVY"]
+            self.assertEqual(heavy, [("L0010", "warning")])
+
     def test_search_with_tags(self):
         with TempRepo(git_init=False) as root:
             fixture.build(root)

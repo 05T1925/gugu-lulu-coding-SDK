@@ -18,14 +18,18 @@ frontmatter 必填 ``id``、``title``、``date``、``kind``，建议填 ``tags``
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
-from wskill.common import ensure_dir
+from wskill.common import ensure_dir, run_git
 from wskill.materials import LESSON_KINDS
 
 ID_RE = re.compile(r"^L(\d{4,})")
 TRACE_RE = re.compile(r"原 L(\d{4,})")
+CARD_FILE_RE = re.compile(r"^(L\d{4,})-.*\.md$")
+# 存量审计的硬约束：连续这么多轮删卡数没有递减，就必须停止存量审计
+AUDIT_STOP_STREAK = 2
 SKIP_DIRS = {".git", "node_modules", ".venv", "dist"}
 
 TEMPLATE = """---
@@ -97,3 +101,111 @@ def create(folder: Path, title: str, kind: str, tags: list[str], source: str = "
     )
     path.write_text(content, encoding="utf-8")
     return path
+
+
+# ---------------------------------------------------------------- 存量审计：删卡数要递减
+
+@dataclass
+class ChurnRound:
+    """一个改动了经验卡目录的提交（或未提交的改动）里，删掉、新增、拆回了哪些卡。"""
+
+    commit: str
+    subject: str
+    removed: list[str] = field(default_factory=list)
+    added: list[str] = field(default_factory=list)
+    restored: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict:
+        return {"commit": self.commit, "subject": self.subject, "removed": self.removed,
+                "added": self.added, "restored": self.restored}
+
+
+def _card_ids(paths: list[str]) -> set[str]:
+    ids = set()
+    for path in paths:
+        match = CARD_FILE_RE.match(Path(path).name)
+        if match:
+            ids.add(match.group(1))
+    return ids
+
+
+def _round(commit: str, subject: str, deleted: list[str], created: list[str], seen_removed: set[str]) -> ChurnRound:
+    gone, new = _card_ids(deleted), _card_ids(created)
+    renamed = gone & new  # 同号删了又建，是改文件名，不算删卡
+    gone, new = gone - renamed, new - renamed
+    restored = sorted(new & seen_removed)
+    seen_removed.update(gone)
+    seen_removed.difference_update(restored)
+    return ChurnRound(commit, subject, sorted(gone), sorted(new - set(restored)), restored)
+
+
+def churn(folder: Path, include_worktree: bool = False) -> list[ChurnRound]:
+    """按提交时间顺序列出经验卡目录的增删。数从 Git 历史算，不信提交说明里自报的数。"""
+    rounds: list[ChurnRound] = []
+    seen_removed: set[str] = set()
+    has_head = bool(run_git(folder, ["rev-parse", "--verify", "--quiet", "HEAD"], check=False).strip())
+    if has_head:
+        log = run_git(folder, ["log", "--reverse", "--no-renames", "--format=%x1e%h%x1f%s", "--name-status", "--", "."])
+        for chunk in log.split("\x1e"):
+            if not chunk.strip():
+                continue
+            header, _, rest = chunk.partition("\n")
+            commit, _, subject = header.partition("\x1f")
+            deleted, created = [], []
+            for line in rest.splitlines():
+                status, _, path = line.partition("\t")
+                if status == "D":
+                    deleted.append(path)
+                elif status == "A":
+                    created.append(path)
+            rounds.append(_round(commit, subject, deleted, created, seen_removed))
+    if include_worktree:
+        deleted, created = [], []
+        if has_head:
+            for line in run_git(folder, ["diff", "HEAD", "--no-renames", "--name-status", "--", "."]).splitlines():
+                status, _, path = line.partition("\t")
+                if status == "D":
+                    deleted.append(path)
+                elif status == "A":
+                    created.append(path)
+        created += [p for p in run_git(folder, ["ls-files", "--others", "--exclude-standard", "--", "."]).splitlines() if p]
+        rounds.append(_round("（未提交）", "工作区里还没提交的改动", deleted, created, seen_removed))
+    return rounds
+
+
+def audit_verdict(rounds: list[ChurnRound], streak: int = AUDIT_STOP_STREAK) -> dict:
+    """存量审计的停止条件：只看删过卡的轮次；连续 ``streak`` 轮删卡数没有比上一轮少，就必须停止。
+
+    没删卡的提交不进序列，不能用来打断「连续不递减」；最后一轮若是未提交的改动且没删卡，
+    「本轮」记 0 张，但同样不打断序列。
+    """
+    rows = []
+    previous = None
+    for item in rounds:
+        if not item.removed:
+            continue
+        count = len(item.removed)
+        rows.append({**item.to_dict(), "count": count, "previous": previous,
+                     "decreasing": None if previous is None else count < previous})
+        previous = count
+    tail = rows[-streak:] if streak > 0 else []
+    stop = len(tail) == streak and all(row["decreasing"] is False for row in tail)
+    last = rounds[-1] if rounds else None
+    if last is not None and last.commit == "（未提交）" and not last.removed:
+        current = {"commit": last.commit, "count": 0, "previous": previous,
+                   "decreasing": None if previous is None else previous > 0}
+    elif rows:
+        current = {key: rows[-1][key] for key in ("commit", "count", "previous", "decreasing")}
+    else:
+        current = {"commit": None, "count": 0, "previous": None, "decreasing": None}
+    return {"rounds": rows, "current": current, "stop": stop, "streak": streak,
+            "restored": [r for item in rounds for r in item.restored]}
+
+
+def verdict_line(current: dict) -> str:
+    """审计记录里必须原样写的那一行。"""
+    previous = current.get("previous")
+    if previous is None:
+        return f"本轮合并数量 {current['count']}，没有上一轮可比"
+    answer = "是" if current.get("decreasing") else "否"
+    return f"本轮合并数量 {current['count']}，相比上一轮（{previous} 张）是否递减：{answer}"

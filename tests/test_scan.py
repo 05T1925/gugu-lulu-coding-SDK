@@ -61,6 +61,28 @@ class ScanRepoTest(unittest.TestCase):
             code, payload = run_cli("scan", "--all", "--root", str(root), "--exclude", "notes.txt")
             self.assertEqual(code, 0)
 
+    def test_since_scans_each_commit_and_its_message(self):
+        with TempRepo() as root:
+            write(root, ".wskill/denylist.local.txt", "acme\nprojectx\n")
+            git(root, "checkout", "-q", "-b", "feature")
+            write(root, "doc.md", "intro\nuses Acme client\n")
+            git(root, "add", "doc.md")
+            git(root, "commit", "-q", "-m", "docs: add doc")
+            first = git(root, "rev-parse", "--short", "HEAD").strip()
+            write(root, "doc.md", "intro\nuses a generic client\n")
+            git(root, "add", "doc.md")
+            git(root, "commit", "-q", "-m", "docs: rename for ProjectX\n\nbody line")
+            second = git(root, "rev-parse", "--short", "HEAD").strip()
+            # 净 diff 里只剩通用写法，但中间提交和第二个提交的说明都推上去了
+            net = git(root, "diff", "main...HEAD")
+            self.assertNotIn("Acme", net)
+            code, payload = run_cli("scan", "--since", "main", "--root", str(root))
+            self.assertEqual(code, 1)
+            found = sorted((d["path"], d["line"]) for d in payload["diagnostics"])
+            self.assertEqual(found, sorted([(f"doc.md@{first}", 2), (f":提交说明@{second}", 1)]))
+            self.assertNotIn("Acme", str(payload))
+            self.assertNotIn("ProjectX", str(payload))
+
     def test_large_file_in_history_is_flagged_even_if_deleted(self):
         with TempRepo() as root:
             git(root, "checkout", "-q", "-b", "feature")

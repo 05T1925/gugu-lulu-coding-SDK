@@ -24,7 +24,7 @@
     wskill delivery list|create|update|show|close         交付记录
     wskill flow start|status|advance 名字 [--workflow W] [--approved-by 人]   阶段状态机（人工门禁阶段要放行人）
     wskill decide 名字 < decision.json / wskill decisions 名字   决策账本
-    wskill lesson new|list                                 经验卡片
+    wskill lesson new|list|churn [--worktree]              经验卡片；churn 统计每轮删卡数与存量审计停止条件
     wskill fingerprint < plan.json / wskill redact < data  计划指纹、脱敏
 """
 
@@ -537,6 +537,8 @@ def cmd_lesson(args: argparse.Namespace) -> int:
             return _fail("lesson new", "BAD_INPUT", str(error), args.json, 2)
         emit({"ok": True, "command": "lesson new", "path": str(path)}, args.json, [f"已建：{path}"])
         return 0
+    if args.action == "churn":
+        return _lesson_churn(root, folder, args)
     library = materials.load_library(root)
     items = [m for m in library.materials if m.kind == "lesson"]
     if args.words:
@@ -547,6 +549,34 @@ def cmd_lesson(args: argparse.Namespace) -> int:
          [f"{m.key:<6} [{m.meta.get('kind', '?'):<8}] {m.description}  {m.path}" for m in items]
          or ["没有匹配的经验卡片"])
     return 0
+
+
+def _lesson_churn(root: Path, folder: Path, args: argparse.Namespace) -> int:
+    """存量审计每轮必看：删卡数从 Git 历史算，连续两轮不递减就必须停。"""
+    report = Report("lesson churn")
+    try:
+        rounds = lessons.churn(folder, include_worktree=args.worktree)
+    except RuntimeError as error:
+        return _fail("lesson churn", "GIT_FAILED", str(error), args.json, 2)
+    verdict = lessons.audit_verdict(rounds)
+    line = lessons.verdict_line(verdict["current"])
+    if verdict["stop"]:
+        report.extend([Diagnostic(relpath(folder, root), "LESSON_AUDIT_STOP",
+                                  f"连续 {verdict['streak']} 轮删卡数没有递减：必须停止存量审计，"
+                                  "本轮只收尾已开始的改动，不再找新的合并候选")])
+    report.data.update({**verdict, "line": line})
+    lines = ["删过卡的轮次（按时间）："]
+    for row in verdict["rounds"]:
+        trend = "—" if row["decreasing"] is None else ("递减" if row["decreasing"] else "未递减")
+        lines.append(f"  {row['commit']:<9} 删 {row['count']:>3} 张  上一轮 {row['previous'] if row['previous'] is not None else '—':>3}"
+                     f"  {trend}  {row['subject'][:40]}")
+    if verdict["restored"]:
+        lines.append(f"拆回的卡（删后又恢复，不抵扣删卡数）：{'、'.join(verdict['restored'])}")
+    lines.append(line)
+    lines.extend(item.render() for item in report.diagnostics)
+    lines.append("结论：" + ("必须停止存量审计" if verdict["stop"] else "未触发停止条件"))
+    emit(report.to_dict(), args.json, lines)
+    return 0 if report.ok else 1
 
 
 def cmd_fingerprint(args: argparse.Namespace) -> int:
@@ -687,8 +717,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_decisions)
 
     p = add("lesson", "经验卡片")
-    p.add_argument("action", choices=("new", "list"))
+    p.add_argument("action", choices=("new", "list", "churn"))
     p.add_argument("words", nargs="*", help="list 的关键词")
+    p.add_argument("--worktree", action="store_true", help="churn 把未提交的改动算作本轮")
     p.add_argument("--title")
     p.add_argument("--kind", choices=materials.LESSON_KINDS)
     p.add_argument("--tags", help="逗号分隔")

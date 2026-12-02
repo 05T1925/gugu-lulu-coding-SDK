@@ -44,7 +44,7 @@ wskill scene list | apply 标识 [--dry-run|--yes] | save 标识 --name 名 [--f
 | 级别 | 检查 |
 |---|---|
 | error | 头部能否解析；Skill name 格式且与目录同名；description 必填且 ≤1024 字；metadata 六维齐全、取值在词表里、any 单独写、purpose 不用 any、general 单独写；Rule 的 id/level/when 格式；defaultVisibility 取值；相对链接存在；正文提到的经验卡编号、Rule `id`、Skill `name` 都存在（`DANGLING_REF`，「由原 L0xxx 并入」这类溯源标记和代码块不算）；Skill 名 / Rule id 全局唯一；Rule 的 `when` 维度只能是任务画像有的六个（`RULE_WHEN_KEY_UNKNOWN`，拼错的维度会让规则永远停在 unresolved）；must 级 Rule 必须能被 `wskill rules` 选中，即有 `when`、`always: true` 或被别的规则 `requires`（`RULE_NEVER_SELECTED`）；经验卡正文按 背景 / 要点 / 证据 / 怎么用 四节、按顺序、不为空（`LESSON_SECTIONS`），不留 `wskill lesson new` 的模板占位（`LESSON_PLACEHOLDER`）；写着「由原 Lxxxx 并入」的卡不能还在（`MERGED_CARD_PRESENT`，合并后两处并存）；package-info 字段；偏好声明（boolean/enum，enum ≥2 个选项且 default 是选项之一）；`wskill.config.json` 的选择格式 |
-| warning | description 少于 20 字；正文超过 500 行；SKILL.md 超过 16384 字节（`SKILL_TOO_LARGE`，有的宿主加载器按字节截断或拒载）；跨出 Skill 目录或跨包的 `../` 链接；只许手动调用却没有 `agents/openai.yaml`；包说明超过 60 行；配置里引用了不存在的包；Rule 头部有不认识的字段（`RULE_FIELD_UNKNOWN`）；should 级 Rule 永远选不中（`RULE_NEVER_SELECTED`）；must 级 Rule 没写 `verification`（`RULE_VERIFICATION_MISSING`，被选中时不会提示要验什么）；经验卡「怎么用」里只有「要注意」「要重视」这类态度、没有动作（`LESSON_VAGUE_ADVICE`） |
+| warning | description 少于 20 字；正文超过 500 行；SKILL.md 超过 16384 字节（`SKILL_TOO_LARGE`，有的宿主加载器按字节截断或拒载）；跨出 Skill 目录或跨包的 `../` 链接；只许手动调用却没有 `agents/openai.yaml`；包说明超过 60 行；配置里引用了不存在的包；Rule 头部有不认识的字段（`RULE_FIELD_UNKNOWN`）；should 级 Rule 永远选不中（`RULE_NEVER_SELECTED`）；must 级 Rule 没写 `verification`（`RULE_VERIFICATION_MISSING`，被选中时不会提示要验什么）；经验卡「怎么用」里只有「要注意」「要重视」这类态度、没有动作（`LESSON_VAGUE_ADVICE`）；一个文件的「由原 Lxxxx 并入」标记吸收了 4 张及以上的卡（`MERGE_TARGET_HEAVY`，提示回看独有信息是否都在、是否该拆回） |
 
 个人层位置：`$WSKILL_HOME/personal.json`，默认 `~/.wskill/personal.json`（权限 0600）。
 
@@ -63,7 +63,9 @@ echo '{"operations":["code-change","call-external"],"languages":["java"],"surfac
 wskill scan --staged | --worktree | --since REF | --all  [--deny 词] [--exclude 通配] [--no-size]
 ```
 
-查四类：本机绝对路径（test/example 等占位名除外）、固定格式密钥、`.wskill/denylist.local.txt` 里的敏感词、超过 10MB 的文件（`--since` 模式查范围内**每个提交**带进的 blob，后面删掉也照报）。只报位置和类型，不打印原文；行尾加 `wskill-scan: ignore` 可豁免。
+查四类：本机绝对路径（test/example 等占位名除外）、固定格式密钥、`.wskill/denylist.local.txt` 里的敏感词、超过 10MB 的文件。只报位置和类型，不打印原文；行尾加 `wskill-scan: ignore` 可豁免。
+
+`--since REF` 逐个提交扫 `REF..HEAD`：每个提交相对父提交新增的行、每个提交的说明、每个提交带进的 blob 大小。推上去的是每一个提交，不只是最终的净改动——中间提交加进来、后面又删掉的敏感词，净 diff 里看不到，历史里照样在。命中位置写成 `路径@短提交号:行`，提交说明写成 `:提交说明@短提交号:行`；合并提交只扫说明。
 
 ## gate
 
@@ -86,6 +88,16 @@ wskill flow advance 名字 --approved-by 用户  # 人工门禁阶段必须带�
 echo '{"type":"review","subject":"...","action":"pass","reason":"...","evidence":[...]}' | wskill decide 名字
 wskill decisions 名字
 ```
+
+经验卡：
+
+```bash
+wskill lesson new --title "..." --kind pitfall --tags a,b
+wskill lesson list [关键词] [--kind 类型]
+wskill lesson churn [--worktree]   # 存量审计：每轮删卡数与停止条件
+```
+
+`lesson churn` 从 Git 历史逐提交统计经验卡目录的删除、新增和拆回（删后又恢复的号；同号改文件名不算删），只把删过卡的提交当作审计轮次，输出每轮删卡数、上一轮的数、是否递减，以及审计记录里必须原样抄的一行「本轮合并数量 X，相比上一轮（Y 张）是否递减：是/否」。`--worktree` 把未提交的改动算作本轮。连续两轮删卡数没有递减（`lessons.AUDIT_STOP_STREAK`）报 `LESSON_AUDIT_STOP` 并以 1 退出：必须停止存量审计。没删卡的提交不进序列，不能打断「连续不递减」。记录模板见 `packages/core/skills/experience-capture/references/audit-record-template.md`。库函数：`lessons.churn`、`lessons.audit_verdict`、`lessons.verdict_line`。
 
 工作流定义在 `spec/workflows.json`；`human_gates` 列出的阶段是人工门禁（默认：feature 的 design/verify、bugfix 的 fix、refactor 的 design、agent-build 的 contract/verify），推进时没有 `--approved-by` 就报 `HUMAN_GATE`。放行人必须是明确同意的用户，Agent 不得自己填。每次推进追加到交付目录的 `flow-history.jsonl`。决策 type：design / review / test-judgment / root-cause / scope / authorize / risk-accept / other；action：accept / reject / rollback / skip / pass / block / fix / defer / escalate。
 

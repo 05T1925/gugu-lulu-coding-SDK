@@ -55,6 +55,9 @@ WHEN_KEYS = ("operations", "languages", "surfaces", "effects", "platforms", "pha
 LESSON_REF_RE = re.compile(r"(?<![A-Za-z0-9])(L\d{4})(?![0-9])")
 LESSON_TRACE_RE = re.compile(r"原 L\d{4}")
 NAMED_REF_RE = re.compile(r"(Rule|Skill) `([a-z0-9][a-z0-9-]*)`")
+# 一个文件吸收的卡太多，读起来容易变成长文：到这个数就提示回看，必要时拆回
+MERGE_MARK_RE = re.compile(r"由原\s*((?:L\d{4,}[\s、，,和与]*)+)并入")
+MERGE_TARGET_LIMIT = 4
 KINDS = ("skill", "rule", "doc", "agents-md")
 NAVIGATION = {"README.md", "readme.md"}
 
@@ -699,6 +702,12 @@ def check_references(materials: list[Material], diags: list[Diagnostic]) -> None
                 if name not in known[kind]:
                     diags.append(Diagnostic(item.path, "DANGLING_REF",
                                             f"提到的 {kind} `{name}` 不存在", line=lineno))
+        absorbed = sorted({card for group in MERGE_MARK_RE.findall(item.body)
+                           for card in re.findall(r"L\d{4,}", group)})
+        if len(absorbed) >= MERGE_TARGET_LIMIT:
+            diags.append(Diagnostic(item.path, "MERGE_TARGET_HEAVY",
+                                    f"已标记吸收 {len(absorbed)} 张卡（{'、'.join(absorbed)}）：回看独有信息是否都在、"
+                                    "读起来是否仍聚焦；臃肿就拆回，不要继续往里并", level="warning"))
 
 
 def check_rule_reachability(materials: list[Material], diags: list[Diagnostic]) -> None:

@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from tests.helpers import TempRepo, run_cli, write
+from tests.helpers import TempRepo, git, run_cli, write
 from wskill import delivery, flow, lessons, materials
 
 
@@ -80,6 +80,50 @@ class LessonTest(unittest.TestCase):
             self.assertEqual(lessons.next_id(folder), "L0008")
             third = lessons.create(folder, "第三张", "pattern", [], slug="three")
             self.assertEqual(third.name, "L0008-three.md")
+
+    def test_churn_counts_from_git_and_stop_rule(self):
+        def card(root, n):
+            write(root, f"notes/lessons/L{n:04d}-c{n}.md", f"---\nid: L{n:04d}\n---\n")
+
+        def commit(root, message):
+            git(root, "add", "-A")
+            git(root, "commit", "-q", "-m", message)
+
+        with TempRepo() as root:
+            folder = root / "notes" / "lessons"
+            for n in range(1, 13):
+                card(root, n)
+            commit(root, "feat: 12 张卡")
+            for n in (1, 2):                       # 第一轮删 2 张
+                (folder / f"L{n:04d}-c{n}.md").unlink()
+            commit(root, "refactor(lessons): 合并 3 张")  # 自报的数不算，按 Git 历史算 2
+            for n in (3, 4, 5):                    # 第二轮删 3 张：未递减
+                (folder / f"L{n:04d}-c{n}.md").unlink()
+            (folder / "L0006-c6.md").rename(folder / "L0006-renamed.md")  # 同号改名不算删卡
+            commit(root, "refactor(lessons): 第二轮")
+            card(root, 13)
+            commit(root, "feat: 只加卡，不打断序列")
+            verdict = lessons.audit_verdict(lessons.churn(folder))
+            self.assertEqual([r["count"] for r in verdict["rounds"]], [2, 3])
+            self.assertFalse(verdict["stop"])
+            self.assertEqual(lessons.verdict_line(verdict["current"]),
+                             "本轮合并数量 3，相比上一轮（2 张）是否递减：否")
+
+            for n in (7, 8, 9):                    # 第三轮删 3 张：连续第二轮未递减
+                (folder / f"L{n:04d}-c{n}.md").unlink()
+            card(root, 1)                          # 拆回 L0001：记为拆回，不抵扣
+            code, payload = run_cli("lesson", "churn", "--worktree", "--root", str(root))
+            self.assertEqual(code, 1)
+            self.assertTrue(payload["stop"])
+            self.assertEqual(payload["restored"], ["L0001"])
+            self.assertEqual([d["code"] for d in payload["diagnostics"]], ["LESSON_AUDIT_STOP"])
+            self.assertEqual(payload["line"], "本轮合并数量 3，相比上一轮（3 张）是否递减：否")
+
+            git(root, "checkout", "-q", "--", ".")  # 恢复删掉的卡
+            (folder / "L0001-c1.md").unlink()
+            code, payload = run_cli("lesson", "churn", "--worktree", "--root", str(root))
+            self.assertEqual(code, 0)
+            self.assertEqual(payload["line"], "本轮合并数量 0，相比上一轮（3 张）是否递减：是")
 
 
 class FlowTest(unittest.TestCase):
