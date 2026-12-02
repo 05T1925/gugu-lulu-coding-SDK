@@ -1,6 +1,7 @@
 """经验笔记：把实习和项目里学到的东西沉淀成可搜、可引用的小卡片。
 
-每条一个文件 ``notes/lessons/<id>-<slug>.md``，id 形如 ``L0001``，连续编号不重置。
+每条一个文件 ``notes/lessons/<id>-<slug>.md``，id 形如 ``L0001``，编号只增不复用：
+合并删除的卡片在目标里留「由原 Lxxxx 并入」，这些号也不再分配。
 frontmatter 必填 ``id``、``title``、``date``、``kind``，建议填 ``tags``、``source``。
 
 ``kind`` 只有五种：
@@ -24,6 +25,8 @@ from wskill.common import ensure_dir
 from wskill.materials import LESSON_KINDS
 
 ID_RE = re.compile(r"^L(\d{4,})")
+TRACE_RE = re.compile(r"原 L(\d{4,})")
+SKIP_DIRS = {".git", "node_modules", ".venv", "dist"}
 
 TEMPLATE = """---
 id: {id}
@@ -52,8 +55,24 @@ source: {source}
 """
 
 
+def _search_root(folder: Path) -> Path:
+    for candidate in (folder, *folder.parents):
+        if (candidate / ".git").exists() or (candidate / "packages").is_dir():
+            return candidate
+    return folder
+
+
 def next_id(folder: Path) -> str:
+    """下一个编号：现有卡片和「由原 Lxxxx 并入」溯源标记里出现过的最大号 + 1，被合并删除的号不复用。"""
     numbers = [int(match.group(1)) for path in folder.glob("L*.md") if (match := ID_RE.match(path.name))]
+    root = _search_root(folder)
+    for path in root.rglob("*.md"):
+        if SKIP_DIRS.intersection(path.relative_to(root).parts):
+            continue
+        try:
+            numbers.extend(int(n) for n in TRACE_RE.findall(path.read_text(encoding="utf-8")))
+        except (OSError, UnicodeDecodeError):
+            continue
     return f"L{(max(numbers) + 1) if numbers else 1:04d}"
 
 

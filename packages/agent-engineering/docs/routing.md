@@ -20,7 +20,7 @@ metadata:
 | 给一条对话链路做「新版本 vs 老版本」回归评测 | Skill `agent-replay-evaluation` + Rule `evaluation-freeze-and-isolate` |
 | 给 agent 服务加指标、看板、埋点 | Rule `telemetry-honest-metrics` |
 | 拆一个 RN/前端 AI 页面，让 UI 不碰 store/bridge | Skill `frontend-agent-layering` + Rule `one-owner-layers` |
-| 让每次 agent 运行都能事后复盘（trace、终态、重试关系） | 经验卡 L0022、L0024 + Skill `react-loop-settlement` |
+| 让每次 agent 运行都能事后复盘（trace、终态、重试关系） | Rule `event-log-as-truth`（agent-runtime 包）+ Skill `workflow-as-code`、`react-loop-settlement` |
 | 上游服务加一个枚举，下游要改十几处 | Rule `upstream-enum-governance` |
 | 给一个业务 Agent 从零搭评测护栏、做上线准出 | Skill `agent-eval-guardrails` + Rule `scorer-integrity` |
 | 写评分器、LLM 裁判、轨迹规则或 RL reward | Rule `scorer-integrity` |
@@ -32,7 +32,7 @@ metadata:
 | 多实例 Agent 服务的会话单写、终态事件、先提交再派发 | Rule `event-log-as-truth`（agent-runtime 包）+ Skill `react-loop-settlement` |
 | 流式接口的续接、去重、断线补洞 | Skill `streaming-agent-gateway` + 经验卡 L0054 |
 | 写「没调用 X」「没出现 Y」这类否定断言 | Rule `scorer-integrity` |
-| 意图模型分流、配置化路由、新旧实例混跑的配置变更 | Skill `runtime-stability-governor` 第 10 节 + 经验卡 L0051 |
+| 意图模型分流、配置化路由、新旧实例混跑的配置变更 | Skill `runtime-stability-governor` 第 10 节 + Rule `config-and-flags`（backend 包） |
 | 长会话的上下文压缩、外部记忆、业务多轮焦点 | Skill `context-window-management`（llm-agent 包） |
 | 给 Skill / 专家子 Agent / 工作流做能力装配、发现与委派 | Rule `agent-capability-grant` |
 | 自动调用模型的任务、提示缓存、token 账单 | Rule `llm-cost-guard`（llm-agent 包）+ 经验卡 L0060 |
@@ -51,8 +51,8 @@ metadata:
 | Agent 宿主怎么保存「以后都允许」的授权 | Rule `agent-capability-grant` 的「持续授权按完整规则保存」 |
 | 本机会话追踪、用量记录怎么存、能不能给模型看 | Rule `event-log-as-truth`（agent-runtime 包） |
 | 搭 Skill 分发或市场：身份、冻结、原子发布 | Skill `skill-authoring` 的 references/skill-lifecycle.md 第 6 节 |
-| Agent 总是「顺手改代码」、或自己起服务接管平台的事 | 经验卡 L0115 + Rule `protect-others-work`（core 包） |
+| Agent 总是「顺手改代码」、或自己起服务接管平台的事 | Rule `protect-others-work`（core 包） |
 | 让 Agent 迭代 Skill 或 Prompt，怎么防它改评测标准 | Skill `prompt-optimization-loop`（llm-agent 包）的「改进者不碰评判标准」 |
-| Agent 只读了长文档或输出的一部分就下结论 | 经验卡 L0120 + Rule `evidence-before-done` 第 7 条 |
+| Agent 只读了长文档或输出的一部分就下结论 | Rule `evidence-before-done` 第 7 条 + 经验卡 L0095 |
 | 给 Agent 积累的经验越来越多、开始误导它 | Skill `experience-capture` 的「修剪」 |
-| 给自动化 Agent 新增自主动作 | 文档 `packages/agent-runtime/docs/long-running-dev-agent.md` + 经验卡 L0091 |
+| 给自动化 Agent 新增自主动作 | 文档 `packages/agent-runtime/docs/long-running-dev-agent.md` |

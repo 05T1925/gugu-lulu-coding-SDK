@@ -70,6 +70,15 @@ class LessonTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 lessons.create(folder, "x", "bogus", [])
 
+    def test_numbering_skips_merged_ids(self):
+        with TempRepo(git_init=False) as root:
+            folder = root / "notes" / "lessons"
+            lessons.create(folder, "第一张", "pattern", [], slug="one")
+            write(root, "packages/core/rules/r.md", "- 某条要求（由原 L0007 并入）\n")
+            self.assertEqual(lessons.next_id(folder), "L0008")
+            third = lessons.create(folder, "第三张", "pattern", [], slug="three")
+            self.assertEqual(third.name, "L0008-three.md")
+
 
 class FlowTest(unittest.TestCase):
     def test_stage_machine_blocks_unfilled_and_gates_close(self):

@@ -65,6 +65,7 @@ echo '{"harness":{"packages":{"backend":{"include":true}}}}' | wskill config set
 - 同名 Skill：`check` 报 error；投影时按包 ID 取第一份并 warning——一个包出错不让别的包的 Skill 消失。
 - 指纹只算投影读到的输入；`apply --if-changed` 没变就不动，`apply --check` 只看不做。
 - `--target <项目>` 可以投影到任意项目目录，索引里的链接按相对路径算。
+- 软链只删指向本工具所管源的那些；写入用临时文件加 rename，失败时换回旧文件；内容没变不写，保持修改时间和指纹稳定；输出格式变了改一个 seed，让旧检出也重新生成。
 
 ## 场景
 
@@ -101,4 +102,4 @@ Skill 里要读偏好再决定行为；读失败按安全默认继续并记 FIND
 | 执行 | `wskill check / apply / rules / gate / scan` | 按协议读、检查、生成；结构化输出 |
 | 把关 | `.wskill/gate.json` + pre-commit | 合入前拦下，而不是在对话里临场提醒 |
 
-检查分级：能做到**不漏、不误伤**的进 error（拦）；会漏或要靠判断的只做 warning（提示）。
+检查分级：能做到**不漏、不误伤**的进 error（拦）；会漏或要靠判断的只做 warning（提示）。新增检查先问会不会误伤，会就先做 warning，观察一段时间再升级。检查要查全：词表、schema、检查代码一改，没动过的旧物料也要重过，按改动筛会漏掉它们；一份物料不合规只跳过它自己并报诊断，结果不完整时 `diagnostics` 不为空，调用方必须看。
