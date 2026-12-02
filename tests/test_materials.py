@@ -135,6 +135,20 @@ class LibraryTest(unittest.TestCase):
             # 有 when、always: true，或被别的规则 requires 的（base-rule），都能被选中，不报
             self.assertFalse({c for p, c, _ in got if p in ("http.md", "always.md", "base.md") and c == "RULE_NEVER_SELECTED"})
 
+    def test_when_placeholder_values(self):
+        # 2026-12 真实任务里 fix-at-root、minimal-necessary-change 写了 surfaces: [any]，修 bug 的画像永远选不中它们
+        with TempRepo(git_init=False) as root:
+            fixture.build(root)
+            write(root, "packages/alpha/rules/any.md", fixture.rule(
+                "any-rule", "should", extra="when:\n  operations: [code-change]\n  surfaces: [any]\n"))
+            write(root, "packages/alpha/rules/none.md", fixture.rule(
+                "none-rule", "should", extra="when:\n  operations: [code-change]\n  effects: [none]\n"))
+            library = materials.load_library(root)
+            got = {(d.path.split("/")[-1], d.code, d.level) for d in library.diagnostics
+                   if d.code == "RULE_WHEN_PLACEHOLDER"}
+            self.assertEqual(got, {("any.md", "RULE_WHEN_PLACEHOLDER", "error"),
+                                   ("none.md", "RULE_WHEN_PLACEHOLDER", "warning")})
+
     def test_lesson_body_checks(self):
         head = "---\nid: {id}\ntitle: t\ndate: \"2026-12-02\"\nkind: pattern\ntags: [x]\nsource: s\n---\n\n"
         good = "## 背景\n\n场景\n\n## 要点\n\n- 要点\n\n## 证据\n\n- 出处\n\n## 怎么用\n\n- 改之前先跑 X\n"

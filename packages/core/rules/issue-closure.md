@@ -5,7 +5,6 @@ description: 跟进线上问题、报警、用户反馈或写问题台账/复盘
 defaultVisibility: visible
 when:
   operations: [troubleshoot, incident, write-postmortem]
-  surfaces: [any]
 phases: [troubleshoot, review]
 verification: [four-states-recorded, root-cause-terminal, independent-acceptance]
 metadata:

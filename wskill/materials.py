@@ -350,6 +350,16 @@ def check_rule_selection(meta: dict[str, Any], rel: str, diags: list[Diagnostic]
             diags.append(Diagnostic(rel, "RULE_WHEN_KEY_UNKNOWN",
                                     f"when 的维度 {bad} 不在 {list(WHEN_KEYS)} 里：任务画像永远不会有这个维度，"
                                     "规则会一直停在 unresolved"))
+        for key, values in when.items():
+            listed = values if isinstance(values, list) else [values]
+            for placeholder, level, why in (
+                    ("any", "error", "画像里不会出现 any，这条规则永远选不中；不限这一维就把这个维度删掉"),
+                    ("none", "warning", "只有画像写了 none 才命中，多半是想写「不限」；不限就删掉这个维度，"
+                                        "确实只管无副作用的任务就保留并在正文说明")):
+                if placeholder in listed:
+                    diags.append(Diagnostic(rel, "RULE_WHEN_PLACEHOLDER",
+                                            f"when.{key} 写了 {placeholder}：`wskill rules` 按字面匹配，{why}",
+                                            level=level))
     always = meta.get("always")
     if always is not None and not isinstance(always, bool):
         diags.append(Diagnostic(rel, "RULE_FIELD_INVALID", "always 只能写 true 或 false"))

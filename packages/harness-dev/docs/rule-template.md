@@ -37,7 +37,7 @@ metadata:
 ---
 ```
 
-画像维度建议用这几个（`wskill rules` 认任意键，但项目内要统一）：
+画像维度建议用这几个（`wskill check` 只认这六个维度：operations、languages、surfaces、effects、platforms、phase）。取值按字面匹配，`any`、`none` 不是通配符：不限某一维就不写这个维度，写了 `[any]` 规则会永远选不中：
 
 | 维度 | 常见取值 |
 |---|---|

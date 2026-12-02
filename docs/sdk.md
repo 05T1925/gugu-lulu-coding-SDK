@@ -43,8 +43,8 @@ wskill scene list | apply 标识 [--dry-run|--yes] | save 标识 --name 名 [--f
 
 | 级别 | 检查 |
 |---|---|
-| error | 头部能否解析；Skill name 格式且与目录同名；description 必填且 ≤1024 字；metadata 六维齐全、取值在词表里、any 单独写、purpose 不用 any、general 单独写；Rule 的 id/level/when 格式；defaultVisibility 取值；相对链接存在；正文提到的经验卡编号、Rule `id`、Skill `name` 都存在（`DANGLING_REF`，「由原 L0xxx 并入」这类溯源标记和代码块不算）；Skill 名 / Rule id 全局唯一；Rule 的 `when` 维度只能是任务画像有的六个（`RULE_WHEN_KEY_UNKNOWN`，拼错的维度会让规则永远停在 unresolved）；must 级 Rule 必须能被 `wskill rules` 选中，即有 `when`、`always: true` 或被别的规则 `requires`（`RULE_NEVER_SELECTED`）；经验卡正文按 背景 / 要点 / 证据 / 怎么用 四节、按顺序、不为空（`LESSON_SECTIONS`），不留 `wskill lesson new` 的模板占位（`LESSON_PLACEHOLDER`）；写着「由原 Lxxxx 并入」的卡不能还在（`MERGED_CARD_PRESENT`，合并后两处并存）；package-info 字段；偏好声明（boolean/enum，enum ≥2 个选项且 default 是选项之一）；`wskill.config.json` 的选择格式 |
-| warning | description 少于 20 字；正文超过 500 行；SKILL.md 超过 16384 字节（`SKILL_TOO_LARGE`，有的宿主加载器按字节截断或拒载）；跨出 Skill 目录或跨包的 `../` 链接；只许手动调用却没有 `agents/openai.yaml`；包说明超过 60 行；配置里引用了不存在的包；Rule 头部有不认识的字段（`RULE_FIELD_UNKNOWN`）；should 级 Rule 永远选不中（`RULE_NEVER_SELECTED`）；must 级 Rule 没写 `verification`（`RULE_VERIFICATION_MISSING`，被选中时不会提示要验什么）；经验卡「怎么用」里只有「要注意」「要重视」这类态度、没有动作（`LESSON_VAGUE_ADVICE`）；一个文件的「由原 Lxxxx 并入」标记吸收了 4 张及以上的卡（`MERGE_TARGET_HEAVY`，提示回看独有信息是否都在、是否该拆回） |
+| error | 头部能否解析；Skill name 格式且与目录同名；description 必填且 ≤1024 字；metadata 六维齐全、取值在词表里、any 单独写、purpose 不用 any、general 单独写；Rule 的 id/level/when 格式；defaultVisibility 取值；相对链接存在；正文提到的经验卡编号、Rule `id`、Skill `name` 都存在（`DANGLING_REF`，「由原 L0xxx 并入」这类溯源标记和代码块不算）；Skill 名 / Rule id 全局唯一；Rule 的 `when` 维度只能是任务画像有的六个（`RULE_WHEN_KEY_UNKNOWN`，拼错的维度会让规则永远停在 unresolved）；`when` 的取值不能写 `any`（`RULE_WHEN_PLACEHOLDER`，画像里不会有 any，规则永远选不中；不限这一维就删掉这个维度）；must 级 Rule 必须能被 `wskill rules` 选中，即有 `when`、`always: true` 或被别的规则 `requires`（`RULE_NEVER_SELECTED`）；经验卡正文按 背景 / 要点 / 证据 / 怎么用 四节、按顺序、不为空（`LESSON_SECTIONS`），不留 `wskill lesson new` 的模板占位（`LESSON_PLACEHOLDER`）；写着「由原 Lxxxx 并入」的卡不能还在（`MERGED_CARD_PRESENT`，合并后两处并存）；package-info 字段；偏好声明（boolean/enum，enum ≥2 个选项且 default 是选项之一）；`wskill.config.json` 的选择格式 |
+| warning | description 少于 20 字；正文超过 500 行；SKILL.md 超过 16384 字节（`SKILL_TOO_LARGE`，有的宿主加载器按字节截断或拒载）；跨出 Skill 目录或跨包的 `../` 链接；只许手动调用却没有 `agents/openai.yaml`；包说明超过 60 行；配置里引用了不存在的包；Rule 头部有不认识的字段（`RULE_FIELD_UNKNOWN`）；should 级 Rule 永远选不中（`RULE_NEVER_SELECTED`）；must 级 Rule 没写 `verification`（`RULE_VERIFICATION_MISSING`，被选中时不会提示要验什么）；`when` 的取值写了 `none`（`RULE_WHEN_PLACEHOLDER`，只有画像也写 none 才命中，多半本意是「不限」）；经验卡「怎么用」里只有「要注意」「要重视」这类态度、没有动作（`LESSON_VAGUE_ADVICE`）；一个文件的「由原 Lxxxx 并入」标记吸收了 4 张及以上的卡（`MERGE_TARGET_HEAVY`，提示回看独有信息是否都在、是否该拆回） |
 
 个人层位置：`$WSKILL_HOME/personal.json`，默认 `~/.wskill/personal.json`（权限 0600）。
 
@@ -55,7 +55,9 @@ echo '{"operations":["code-change","call-external"],"languages":["java"],"surfac
   | wskill rules --profile - [--ignore-include]
 ```
 
-输出 `required`（必须读：always、画像命中、被依赖）、`unresolved`（画像缺维度）、`missingDimensions`、`verification`（verify 阶段要逐项给证据）。默认只从已选中的规则里选。
+输出 `required`（必须读：always、画像命中、被依赖）、`unresolved`（画像缺维度）、`missingDimensions`、`verification`（verify 阶段要逐项给证据）、`outsideSelection`。默认只从已选中的规则里选；没选中的包里也有命中的规则时列进 `outsideSelection` 并在输出末尾提示，`--ignore-include` 一起选。
+
+`when` 按字面匹配：同一维度的值和画像有交集才算命中。`any`、`none` 不是通配符——想表达「不限这一维」就不写这个维度。画像里有任何规则都没用到的取值（例如写了 `bugfix` 而规则用的是 `fix-bug`）时列进 `unknownProfileValues` 并提示规则实际用到的取值，避免用词不一致让规则静默落选。库函数：`rules.vocabulary`、`rules.unknown_profile_values`。
 
 ## scan
 

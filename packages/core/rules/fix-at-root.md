@@ -5,7 +5,6 @@ description: 写崩溃、异常、线上 bug 的修复方案或让 Agent 自动�
 defaultVisibility: visible
 when:
   operations: [code-change, fix-bug]
-  surfaces: [any]
 phases: [implement, review]
 verification: [stopgap-labeled, fix-at-root-location, preconditions-stated, callers-checked]
 metadata:

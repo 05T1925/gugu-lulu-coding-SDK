@@ -324,7 +324,17 @@ def cmd_rules(args: argparse.Namespace) -> int:
     pool = {(r["package"], r["key"]) for r in rows if r["include"] or args.ignore_include}
     candidates = [m for m in library.materials if m.kind == "rule" and m.valid and (m.package, m.key) in pool]
     result = rules.select(candidates, profile)
-    payload = {"ok": True, "command": "rules", "profile": profile, **result}
+    outside: list[dict[str, Any]] = []
+    if not args.ignore_include:
+        # 没选中的包里也有命中的规则时要说出来，否则使用者以为这次任务只需要读这几条
+        everything = [m for m in library.materials if m.kind == "rule" and m.valid]
+        chosen = {r["id"] for r in result["required"]}
+        outside = [{"id": r["id"], "level": r["level"], "path": r["path"]}
+                   for r in rules.select(everything, profile)["required"] if r["id"] not in chosen]
+    vocab = rules.vocabulary([m for m in library.materials if m.kind == "rule" and m.valid])
+    unknown_values = rules.unknown_profile_values(profile, vocab)
+    payload = {"ok": True, "command": "rules", "profile": profile, **result, "outsideSelection": outside,
+               "unknownProfileValues": unknown_values}
     lines = ["必须读（打开原文并遵守）："] + \
             [f"  [{r['level']}] {r['id']:<28} {r['path']}  ← {r['reason']}" for r in result["required"]]
     if result["unresolved"]:
@@ -332,6 +342,12 @@ def cmd_rules(args: argparse.Namespace) -> int:
         lines += [f"  {u['id']:<28} {u['reason']}" for u in result["unresolved"]]
     if result["verification"]:
         lines.append("verify 阶段要逐项给证据：" + "、".join(result["verification"]))
+    for key, values in unknown_values.items():
+        lines.append(f"画像 {key} 里的 {values} 没有任何规则用到（可能是用词不一致）；规则用到的取值："
+                     + "、".join(vocab.get(key, [])))
+    if outside:
+        lines.append(f"另有 {len(outside)} 条命中的规则在没选中的包里（--ignore-include 一起列出，"
+                     "或在 wskill.config.json / 个人选择里加包）：" + "、".join(item["id"] for item in outside))
     emit(payload, args.json, lines)
     return 0
 

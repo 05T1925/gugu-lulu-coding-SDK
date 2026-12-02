@@ -197,6 +197,21 @@ class RuleSelectionTest(unittest.TestCase):
                                     stdin=json.dumps({"operations": ["call-external"], "languages": ["go"]}))
             self.assertEqual(code, 0)
             self.assertEqual(sorted(r["id"] for r in payload["required"]), ["always-rule", "base-rule", "http-rule"])
+            self.assertEqual(payload["outsideSelection"], [])
+            self.assertEqual(payload["unknownProfileValues"], {"languages": ["go"]})
+
+    def test_cli_reports_matches_outside_selected_packages(self):
+        with TempRepo(git_init=False) as root:
+            fixture.build(root)
+            write(root, "packages/beta/rules/beta-http.md", fixture.rule(
+                "beta-http", extra="when:\n  operations: [call-external]\nverification: [x]\n"))
+            profile = json.dumps({"operations": ["call-external"], "languages": ["go"]})
+            code, payload = run_cli("rules", "--profile", "-", "--root", str(root), stdin=profile)
+            self.assertNotIn("beta-http", [r["id"] for r in payload["required"]])
+            self.assertEqual([r["id"] for r in payload["outsideSelection"]], ["beta-http"])
+            code, payload = run_cli("rules", "--profile", "-", "--ignore-include", "--root", str(root), stdin=profile)
+            self.assertIn("beta-http", [r["id"] for r in payload["required"]])
+            self.assertEqual(payload["outsideSelection"], [])
 
 
 if __name__ == "__main__":

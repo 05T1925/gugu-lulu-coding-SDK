@@ -5,8 +5,6 @@ description: 让 AI 写或改代码时读（尤其是加状态、加校验、加
 defaultVisibility: visible
 when:
   operations: [code-change]
-  surfaces: [any]
-  effects: [none]
 phases: [design, implement, review]
 verification: [reuse-listed, state-justified, no-speculative-guard, removable-debug-code]
 metadata:

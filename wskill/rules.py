@@ -86,3 +86,29 @@ def select(rules: list[Material], profile: dict[str, Any]) -> dict[str, Any]:
         "missingDimensions": sorted(missing_dims),
         "verification": sorted({v for r in required.values() for v in r["verification"]}),
     }
+
+
+def vocabulary(rules: list[Material]) -> dict[str, list[str]]:
+    """所有规则的 when 里实际用到的取值，按维度列出；画像要从这里挑词。"""
+    seen: dict[str, set[str]] = {}
+    for rule in rules:
+        when = rule.meta.get("when")
+        if not isinstance(when, dict):
+            continue
+        for key, values in when.items():
+            listed = values if isinstance(values, list) else [values]
+            seen.setdefault(key, set()).update(str(value) for value in listed)
+    return {key: sorted(values) for key, values in sorted(seen.items())}
+
+
+def unknown_profile_values(profile: dict[str, Any], vocab: dict[str, list[str]]) -> dict[str, list[str]]:
+    """画像里没有任何规则用到的取值：多半是用词和规则不一致，会让该选中的规则静默落选。"""
+    unknown: dict[str, list[str]] = {}
+    for key, values in profile.items():
+        if key not in PROFILE_KEYS or key == "phase":
+            continue
+        listed = [values] if isinstance(values, str) else list(values or [])
+        missing = [str(value) for value in listed if str(value) not in vocab.get(key, [])]
+        if missing:
+            unknown[key] = missing
+    return unknown
