@@ -24,6 +24,8 @@ source: 实习中的思考与整理（阅读内部 AI Chat 移动端分层治理
   UI 角色不可写。
 - **约束靠工程手段**：TypeScript AST import 边界 + ESLint overrides + pre-commit 路径校验；
   代码审查核实际 import，不靠 Spec presence 或名字规范。
+- **actions 用事件语义**（`onRetry`），不暴露 `setLoading`；UI 缺能力时输出「待补充契约」（State / Action 的名称、类型、场景、边界），研发按 model → store → controller 补齐后交付并附验证命令。
+- **全量类型检查**：pre-push 跑全部 bundle 的类型检查，「错误不在本次 diff」不是放行理由。
 - **角色由账号白名单而非目录决定**：UI 账号进入任何目录仍是 UI 角色，只有进入正向白名单的
   Skill UI 路径才可写；研发不受路径限制但触达试点业务时执行五层检查。
 
@@ -37,3 +39,5 @@ source: 实习中的思考与整理（阅读内部 AI Chat 移动端分层治理
 - 新建任何 UI-业务交互时，问「这个能力的 owner 是哪一层」，能力不存在就先建契约，不让 UI 越界补。
 - 验收分层时，核实际 import 而非目录名或类名；`Service` / `Util` 命名不代表职责正确。
 - 约束成本 < 破坏成本：提前在门禁里挡住比事后 review 高效得多。
+- 个人前端项目可以用三层精简版：hooks（binding）/ services（IO）/ components（纯展示），用 `no-restricted-imports` 按目录强制。
+- 规则化见 Rule `one-owner-layers`（agent-engineering 包）与 `ui-logic-layering`（frontend 包）。

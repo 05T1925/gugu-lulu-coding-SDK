@@ -20,18 +20,18 @@ metadata:
 | 给一条对话链路做「新版本 vs 老版本」回归评测 | Skill `agent-replay-evaluation` + Rule `evaluation-freeze-and-isolate` |
 | 给 agent 服务加指标、看板、埋点 | Rule `telemetry-honest-metrics` |
 | 拆一个 RN/前端 AI 页面，让 UI 不碰 store/bridge | Skill `frontend-agent-layering` + Rule `one-owner-layers` |
-| 让每次 agent 运行都能事后复盘（trace、终态、重试关系） | 经验卡 L0021–L0023、L0030 |
+| 让每次 agent 运行都能事后复盘（trace、终态、重试关系） | 经验卡 L0022、L0024、L0030 |
 | 上游服务加一个枚举，下游要改十几处 | Rule `upstream-enum-governance` + 经验卡 L0035 |
 | 给一个业务 Agent 从零搭评测护栏、做上线准出 | Skill `agent-eval-guardrails` + Rule `scorer-integrity` |
-| 写评分器、LLM 裁判、轨迹规则或 RL reward | Rule `scorer-integrity` + 经验卡 L0042 |
+| 写评分器、LLM 裁判、轨迹规则或 RL reward | Rule `scorer-integrity` |
 | Agent 工具要调不能重复执行的外部写操作、做中断恢复 | Rule `unknown-outcome-reconcile` + 经验卡 L0044 |
 | 给 Agent 接 Shell/文件/脚本沙箱 | Rule `sandbox-control-plane` |
-| 多租户运行时的限流、熔断、看门狗、探活 | Skill `runtime-stability-governor` + 经验卡 L0039–L0041 |
+| 多租户运行时的限流、熔断、看门狗、探活 | Skill `runtime-stability-governor` + 经验卡 L0039、L0040 |
 | 让 Agent 改业务状态（建任务、扣额度、推审、改配置、宣布完成） | Rule `action-compiler-boundary` + 经验卡 L0048 |
 | 有计费/配额的 Agent 平台：积分预留结算、取消、多租户准入 | 经验卡 L0049 + Rule `unknown-outcome-reconcile` |
 | 多实例 Agent 服务的会话单写、终态事件、先提交再派发 | 经验卡 L0050 + Skill `react-loop-settlement` |
 | 流式接口的续接、去重、断线补洞 | Skill `streaming-agent-gateway` + 经验卡 L0054 |
-| 写「没调用 X」「没出现 Y」这类否定断言 | Rule `scorer-integrity` + 经验卡 L0052 |
+| 写「没调用 X」「没出现 Y」这类否定断言 | Rule `scorer-integrity` |
 | 意图模型分流、配置化路由、新旧实例混跑的配置变更 | 经验卡 L0055、L0051 |
 | 长会话的上下文压缩、外部记忆、业务多轮焦点 | Skill `context-window-management`（llm-agent 包）+ 经验卡 L0047 |
 | 给 Skill / 专家子 Agent / 工作流做能力装配、发现与委派 | Rule `agent-capability-grant` + 经验卡 L0061 |
@@ -45,12 +45,12 @@ metadata:
 | 复盘 AI 编码会话，决定该补知识、规则还是检查项 | Skill `agent-session-review`（harness-dev 包） |
 | 让 Agent 做接口自测、写测试 | Skill `diff-driven-self-test`（core 包）+ 经验卡 L0072 |
 | Agent 工具的错误信息怎么写 | 经验卡 L0070 + Rule `tool-contracts` |
-| 判断 Agent 任务是否真的完成、自动验收与放行 | Rule `completion-judgment` + 经验卡 L0083 |
+| 判断 Agent 任务是否真的完成、自动验收与放行 | Rule `completion-judgment` |
 | 让 Agent 自动修 bug、审 AI 给的修复方案 | Rule `fix-at-root`（core 包）+ 经验卡 L0084 |
 | Agent 账单超预期、做一次成本体检 | Skill `agent-cost-audit`（llm-agent 包）+ 经验卡 L0099 |
-| Agent 宿主怎么保存「以后都允许」的授权 | Rule `agent-capability-grant` + 经验卡 L0104 |
-| 本机会话追踪、用量记录怎么存、能不能给模型看 | Rule `event-log-as-truth`（agent-runtime 包）+ 经验卡 L0103 |
-| 搭 Skill 分发或市场：身份、冻结、原子发布 | Skill `skill-authoring` 的 references/skill-lifecycle.md + 经验卡 L0101 |
+| Agent 宿主怎么保存「以后都允许」的授权 | Rule `agent-capability-grant` 的「持续授权按完整规则保存」 |
+| 本机会话追踪、用量记录怎么存、能不能给模型看 | Rule `event-log-as-truth`（agent-runtime 包） |
+| 搭 Skill 分发或市场：身份、冻结、原子发布 | Skill `skill-authoring` 的 references/skill-lifecycle.md 第 6 节 |
 | Agent 总是「顺手改代码」、或自己起服务接管平台的事 | 经验卡 L0115 + Rule `protect-others-work`（core 包） |
 | 让 Agent 迭代 Skill 或 Prompt，怎么防它改评测标准 | Skill `prompt-optimization-loop`（llm-agent 包）的「改进者不碰评判标准」 |
 | Agent 只读了长文档或输出的一部分就下结论 | 经验卡 L0120 + Rule `evidence-before-done` 第 7 条 |

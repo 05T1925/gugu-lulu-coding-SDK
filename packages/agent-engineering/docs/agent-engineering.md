@@ -65,7 +65,7 @@ observed 不当基线、四类通过条件分离。确定性录制管工程回�
 指标的价值在于「不误导」。一条「看着低」的延迟如果没有说清有效样本规则，就是误导。
 三件事写清：定义（起止点）、未知归类（不猜成 hit）、分母（是什么的比率）。
 
-细节见 Rule `telemetry-honest-metrics`、经验卡 L0032。
+细节见 Rule `telemetry-honest-metrics`。
 
 ## ⑤ 前端分层：一层一个 owner
 

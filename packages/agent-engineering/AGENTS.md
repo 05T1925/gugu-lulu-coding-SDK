@@ -26,7 +26,7 @@
 ## 六条硬规则
 
 1. **冻结才可比**：评测和对照，输入与版本都要先冻成不可变标识（L0031、Rule `evaluation-freeze-and-isolate`）。
-2. **未知不猜成已知**：指标里无法分类的，报 `unclassified`，不归 hit、不补 100%（L0032、Rule `telemetry-honest-metrics`）；
+2. **未知不猜成已知**：指标里无法分类的，报 `unclassified`，不归 hit、不补 100%（Rule `telemetry-honest-metrics`）；
    裁判故障不是低分，单独记状态（Rule `scorer-integrity`）。
 3. **结果未知不重发**：没拿到回包不等于没执行；先落待核对标记、按业务键对账、旧代次写入一律拒绝
    （Rule `unknown-outcome-reconcile`）。

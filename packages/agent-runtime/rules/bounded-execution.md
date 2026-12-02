@@ -32,7 +32,7 @@ metadata:
 - 单个 turn 有超时；超时后以当前状态结束，不重试这一轮。
 
 **工具执行**：
-- 每个工具有 `timeoutMs`；用 `Promise.race(execute, timeout)` 而不是把超时权交给工具本身——工具可能忽略 signal。
+- 每个工具有 `timeoutMs`；用 `Promise.race(execute, timeout)` 而不是把超时权交给工具本身——工具可能忽略 signal。（一次实例：工具监听了 signal，但某个分支忘了检查，3 秒的超时卡了 20 秒。signal 用来让工具尽快停，race 才是兜底。）
 - 请求有总预算（deadline）；单工具超时从总预算里扣，不单独延长总预算。
 - 并发工具调用时有信号量上限。
 

@@ -31,4 +31,4 @@ source: 实习中的思考与整理（一份模型权重下载器被反复杀死
 
 - 写会长期运行的脚本（下载、训练、批处理）时加上锁文件和所有者参数。
 - Agent 需要停掉某个进程时，先输出「这个进程属于谁、依据是什么」，再动手。
-- 相关：Rule `protect-others-work`、L0065（远程长任务用 setsid 脱离进程组）、L0001（worktree 之间共享的状态）。
+- 相关：Rule `protect-others-work`、L0065（远程长任务用 setsid 脱离进程组）、Skill `git-hygiene`（worktree 之间共享的状态）。

@@ -19,7 +19,7 @@ metadata:
 
 # schema-at-boundary：只声明不执行等于没有
 
-**根因**：一个 Agent 服务用 frontmatter 声明了 `maximum: 100`、`timeout_ms: 3000`、`concurrency: 4`；调用器只按 entrypoint 调用 handler，没有读这些字段。有两条流程传了 `top_k=300`，没有任何报错，悄悄越界（来自 notes/lessons/L0003）。
+**根因**：一个 Agent 服务用 frontmatter 声明了 `maximum: 100`、`timeout_ms: 3000`、`concurrency: 4`；调用器只按 entrypoint 调用 handler，没有读这些字段。有两条流程传了 `top_k=300`，没有任何报错，悄悄越界。
 
 ## Scope
 - Agent 工具、Skill、HTTP 接口的输入 schema，以及执行它们的调用器。
