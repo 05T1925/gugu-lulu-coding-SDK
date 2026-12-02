@@ -64,7 +64,7 @@ Redis key 仍按日期，名单在活动之间互串；批处理只处理第一�
 
 ## Tool handoff
 - 前端的筛选条件进缓存键见 Rule `editor-state-integrity`；去重和幂等的语义见 Rule `state-and-idempotency`。
-- 经验卡：L0006 的「碰巧相等」一节。
+- 经验卡：L0113（碰巧相等会掩盖错误）。
 
 ## Exceptions
 - 确实全局共享的数据（平台级共享预算池、全局开关）可以用全局维度，但要在代码注释和方案里写明为什么不按实例隔离。
