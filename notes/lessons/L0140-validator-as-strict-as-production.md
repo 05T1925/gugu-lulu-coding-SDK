@@ -32,4 +32,4 @@ source: 实习中的思考与整理（一个多实例调度服务的 Agent 指�
 - 给配置文件加检查时，先确认生产用的是哪个解析器、对重复键和未知字段的行为是什么；检查脚本用同一个，或单独加一条文本层的重复键扫描。
 - 新增或修改守卫后，各放一个「应该失败」和「应该通过」的样例进测试。
 - 评审 schema 约束时，问一句「这条由谁执行、在哪一步执行」。
-- 相关：Rule `tool-contracts`（未知参数名报错，不静默忽略）、Rule `single-source-of-truth`。
+- 相关：Rule `schema-at-boundary`（未知参数名报错，不静默忽略）、Rule `single-source-of-truth`。

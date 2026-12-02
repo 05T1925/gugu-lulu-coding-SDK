@@ -25,7 +25,7 @@
 
 ## 六条硬规则
 
-1. **冻结才可比**：评测和对照，输入与版本都要先冻成不可变标识（L0031、Rule `evaluation-freeze-and-isolate`）。
+1. **冻结才可比**：评测和对照，输入与版本都要先冻成不可变标识（Rule `evaluation-freeze-and-isolate`、Skill `agent-replay-evaluation`）。
 2. **未知不猜成已知**：指标里无法分类的，报 `unclassified`，不归 hit、不补 100%（Rule `telemetry-honest-metrics`）；
    裁判故障不是低分，单独记状态（Rule `scorer-integrity`）。
 3. **结果未知不重发**：没拿到回包不等于没执行；先落待核对标记、按业务键对账、旧代次写入一律拒绝
@@ -39,5 +39,5 @@
 ## 一条跨服务规则
 
 - **上游的词只翻译一次**：跨服务枚举渗进 N 个文件时，建唯一防腐层 + 枚举遍历契约测试 +
-  未知值兜底 + 能力协商（Rule `upstream-enum-governance`、L0035）；规则还要写进 Agent 会读的
-  规范并由门禁强制，否则 AI 会就近再造方言（L0036、L0037）。
+  未知值兜底 + 能力协商（Rule `upstream-enum-governance`）；规则还要写进 Agent 会读的
+  规范并由门禁强制，否则 AI 会就近再造方言（L0036、L0016）。

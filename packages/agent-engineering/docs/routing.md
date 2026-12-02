@@ -20,8 +20,8 @@ metadata:
 | 给一条对话链路做「新版本 vs 老版本」回归评测 | Skill `agent-replay-evaluation` + Rule `evaluation-freeze-and-isolate` |
 | 给 agent 服务加指标、看板、埋点 | Rule `telemetry-honest-metrics` |
 | 拆一个 RN/前端 AI 页面，让 UI 不碰 store/bridge | Skill `frontend-agent-layering` + Rule `one-owner-layers` |
-| 让每次 agent 运行都能事后复盘（trace、终态、重试关系） | 经验卡 L0022、L0024、L0030 |
-| 上游服务加一个枚举，下游要改十几处 | Rule `upstream-enum-governance` + 经验卡 L0035 |
+| 让每次 agent 运行都能事后复盘（trace、终态、重试关系） | 经验卡 L0022、L0024 + Skill `react-loop-settlement` |
+| 上游服务加一个枚举，下游要改十几处 | Rule `upstream-enum-governance` |
 | 给一个业务 Agent 从零搭评测护栏、做上线准出 | Skill `agent-eval-guardrails` + Rule `scorer-integrity` |
 | 写评分器、LLM 裁判、轨迹规则或 RL reward | Rule `scorer-integrity` |
 | Agent 工具要调不能重复执行的外部写操作、做中断恢复 | Rule `unknown-outcome-reconcile` + 经验卡 L0044 |
@@ -40,13 +40,13 @@ metadata:
 | 多层超时、人工确认窗口、子 Agent 共享期限 | 经验卡 L0062 + Rule `bounded-execution` |
 | 判断某次 harness 改动到底有没有用 | Skill `agent-eval-guardrails` + 经验卡 L0066 |
 | 带修复循环的链路怎么判稳定、评测集和裁判怎么维护、牵引指标怎么选 | Skill `agent-eval-guardrails`（后三节）+ 经验卡 L0079 |
-| 给对话 Agent 注入时间、位置、当前内容等动态上下文 | Rule `runtime-context-projection`（llm-agent 包）+ 经验卡 L0078 |
+| 给对话 Agent 注入时间、位置、当前内容等动态上下文 | Rule `runtime-context-projection`（llm-agent 包） |
 | 调分类/审核/抽取类 Prompt 的准确率 | Skill `prompt-optimization-loop`（llm-agent 包） |
 | 复盘 AI 编码会话，决定该补知识、规则还是检查项 | Skill `agent-session-review`（harness-dev 包） |
-| 让 Agent 做接口自测、写测试 | Skill `diff-driven-self-test`（core 包）+ 经验卡 L0072 |
+| 让 Agent 做接口自测、写测试 | Skill `diff-driven-self-test`（core 包） |
 | Agent 工具的错误信息怎么写 | 经验卡 L0070 + Rule `tool-contracts` |
 | 判断 Agent 任务是否真的完成、自动验收与放行 | Rule `completion-judgment` |
-| 让 Agent 自动修 bug、审 AI 给的修复方案 | Rule `fix-at-root`（core 包）+ 经验卡 L0084 |
+| 让 Agent 自动修 bug、审 AI 给的修复方案 | Rule `fix-at-root`（core 包） |
 | Agent 账单超预期、做一次成本体检 | Skill `agent-cost-audit`（llm-agent 包）+ 经验卡 L0099 |
 | Agent 宿主怎么保存「以后都允许」的授权 | Rule `agent-capability-grant` 的「持续授权按完整规则保存」 |
 | 本机会话追踪、用量记录怎么存、能不能给模型看 | Rule `event-log-as-truth`（agent-runtime 包） |
@@ -54,5 +54,5 @@ metadata:
 | Agent 总是「顺手改代码」、或自己起服务接管平台的事 | 经验卡 L0115 + Rule `protect-others-work`（core 包） |
 | 让 Agent 迭代 Skill 或 Prompt，怎么防它改评测标准 | Skill `prompt-optimization-loop`（llm-agent 包）的「改进者不碰评判标准」 |
 | Agent 只读了长文档或输出的一部分就下结论 | 经验卡 L0120 + Rule `evidence-before-done` 第 7 条 |
-| 给 Agent 积累的经验越来越多、开始误导它 | 经验卡 L0119 + Skill `experience-capture` 的「修剪」 |
+| 给 Agent 积累的经验越来越多、开始误导它 | Skill `experience-capture` 的「修剪」 |
 | 给自动化 Agent 新增自主动作 | 文档 `packages/agent-runtime/docs/long-running-dev-agent.md` + 经验卡 L0091 |

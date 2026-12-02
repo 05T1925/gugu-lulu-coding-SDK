@@ -62,6 +62,8 @@ completion_mode=budget_finalize → 到达 max_turns，收尾步用现有信息�
 两种模式的正文质量要**分开评估**，不能混进同一个成功率；`budget_finalize` 需要
 单独衡量「给出了有效正文」的比例。
 
+`max_turns` 把重试和收尾步都算在内。收尾步清空 tools，只让模型依据已有信息写正文，并说明哪些部分没有确认。
+
 ## 验证切片
 
 ```

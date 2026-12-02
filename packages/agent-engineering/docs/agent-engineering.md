@@ -43,7 +43,7 @@ unary→stream        结算/中断/预算        冻结/隔离/四门槛   分�
 - **并行生成、顺序转发**：并发换延迟，顺序换确定性。
 - **范围是张表**：只迁 LLM 调用，决策链和落库不动，历史暗路迁完就删。
 
-细节见 Skill `streaming-agent-gateway`、经验卡 L0029。
+细节见 Skill `streaming-agent-gateway`。
 
 ## ② Loop 语义：什么算一个可提交单元
 
@@ -51,14 +51,14 @@ ReAct 循环最容易被低估的是「结算」：工具执行了、历史写�
 核心是定义「已结算的成对消息」——一个 assistant 提案加它的全部 tool 观察才是一个单元。
 交互态（授权/澄清/回执）结束当次 run，而不是挂住等。预算收尾和正常完成分开统计。
 
-细节见 Skill `react-loop-settlement`、经验卡 L0030。
+细节见 Skill `react-loop-settlement`。
 
 ## ③ 复跑评测：冻结才可比
 
 「新版本比老版本好」是一个因果断言，前提是唯一变量。所以：冻结 SHA、同输入隔离、
 observed 不当基线、四类通过条件分离。确定性录制管工程回归，真实模型管质量。
 
-细节见 Skill `agent-replay-evaluation`、Rule `evaluation-freeze-and-isolate`、经验卡 L0031。
+细节见 Skill `agent-replay-evaluation`、Rule `evaluation-freeze-and-isolate`。
 
 ## ④ 指标与观测：经得起误读
 
