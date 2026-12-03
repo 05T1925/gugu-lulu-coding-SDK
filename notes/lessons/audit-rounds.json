@@ -240,6 +240,15 @@
       "added": 0,
       "note": "工程收口：overflow 分支与 !478 解耦并建 MR !480；pre-commit 接轻量门禁；台账区分工程产出",
       "kind": "engineering"
+    },
+    {
+      "round": 25,
+      "date": "2026-12-03",
+      "removed": [],
+      "restored": [],
+      "added": 0,
+      "note": "真实任务：媒体围栏分支解耦建 MR !481；!480 跟进（扫描过、无评论、PRT 未排）；CI 兜底核查结论不做",
+      "kind": "engineering"
     }
   ]
 }
