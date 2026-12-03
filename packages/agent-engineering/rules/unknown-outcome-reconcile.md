@@ -4,8 +4,8 @@ level: must
 description: Agent 或服务要调用「不能重复执行」的外部写操作（建任务、下发命令、扣资源、发消息、沙箱执行）时读：先落待核对标记再调用，结果未知不重发而是按业务键对账，幂等键要绑定输入摘要，没有「已停止」证明不释放资源，旧代次的迟到写入一律拒绝。
 defaultVisibility: visible
 when:
-  operations: [code-change, design]
-  surfaces: [server, llm]
+  operations: [call-external, write-api, callback, produce-message]
+  effects: [data, money, user-facing, production, permission]
 phases: [design, implement, review]
 verification: [mark-before-call, reconcile-on-unknown, digest-bound-idempotency, fenced-late-write]
 metadata:

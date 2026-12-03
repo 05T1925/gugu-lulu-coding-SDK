@@ -4,8 +4,8 @@ level: should
 description: 设计 RAG 入库、切片、更新、召回融合或知识质量治理时读：只对叶块建向量、摘要路异步且按就绪标记过滤、多路召回用排名融合、父块按命中比例合并；文档更新做文档级替换而非 chunk 级 diff，并用新版本写入再原子切换；知识按草稿→发布→替代管理，单一写者，增量链路缺基线就失败。
 defaultVisibility: visible
 when:
-  operations: [code-change, design-data-model]
-  surfaces: [llm]
+  operations: [change-retrieval]
+  surfaces: [llm, server]
 phases: [design, implement, review]
 verification: [leaf-only-embedding, versioned-atomic-switch, status-gated-retrieval, incremental-never-fallback-full]
 metadata:

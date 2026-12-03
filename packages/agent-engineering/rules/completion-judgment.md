@@ -4,7 +4,7 @@ level: must
 description: 写「判断 Agent 任务是否真的完成」的代码或流程时读（完成判定器、自动验收、自测结论、Agent 宣称完成后的放行）：判决用三态（完成 / 失败 / 证据不足），完成概率与证据是否充分是两个独立维度；Agent 自述不算独立证据；每条证据过来源、归属、时效、相关性四项检查，前三项由代码判定；证据冲突不允许被高概率覆盖；弃权要写明缺了哪条证据。
 defaultVisibility: visible
 when:
-  operations: [verify, design, code-change]
+  operations: [change-agent-action, change-evaluation]
   surfaces: [llm, cli]
 phases: [design, implement, review]
 verification: [three-state-export, probability-separate-from-sufficiency, self-assertion-isolated, four-checks, abstention-reason]

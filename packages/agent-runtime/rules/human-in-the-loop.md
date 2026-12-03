@@ -4,8 +4,8 @@ level: must
 description: Agent 流程里需要等待人工确认、审批或输入，或给工作流设人工门禁时读：HITL 应是持久化资源而不是阻塞调用；run 挂起时状态必须存入日志，可以在任意实例上恢复；放行只能由人做、记下放行人。
 defaultVisibility: visible
 when:
-  operations: [code-change, design-data-model]
-  effects: [user-facing, production]
+  operations: [change-agent-action]
+  surfaces: [llm, server]
 phases: [design, implement]
 verification: [hitl-durable, resume-on-any-instance]
 metadata:

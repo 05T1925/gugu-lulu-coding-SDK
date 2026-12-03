@@ -4,8 +4,8 @@ level: must
 description: 写或审评分器、LLM 裁判、Agent 评测规则、训练 reward 时读：判定用三值（通过/不通过/不可评估），裁判失败单独记状态并设覆盖率硬门，禁止随机兜底和把故障映射成语义标签，机评结果不可变、人工复检追加，量纲先归一再汇总。
 defaultVisibility: visible
 when:
-  operations: [code-change, design]
-  surfaces: [llm]
+  operations: [change-evaluation]
+  surfaces: [llm, data-pipeline]
 phases: [design, implement, verify]
 verification: [three-valued-verdict, judge-failure-separate, coverage-gate, scorer-regression-cases]
 metadata:

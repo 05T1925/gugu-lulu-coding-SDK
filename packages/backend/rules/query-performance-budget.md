@@ -4,7 +4,7 @@ level: should
 description: 新增或修改在线接口、SQL、列表页数据、后台扫描或回填任务时读：在线查询限制 SQL 次数、扫描行数和返回量；过滤和分页在数据库侧做；禁止 N+1、无界读取、拉全量后在应用层筛选分页；大范围统计走预计算或限并发后台任务；影响关键页面或大表时，合入前用接近生产规模和分布的数据，在相同输入和并发下对比耗时、SQL 次数、扫描行数并看 EXPLAIN，覆盖冷缓存和后台任务并行；表结构以线上实际为准。
 defaultVisibility: visible
 when:
-  operations: [code-change, query-data, scheduled-job, schema-migration]
+  operations: [query-data, scheduled-job, schema-migration]
   surfaces: [server]
 phases: [design, implement, review, release]
 verification: [sql-count, rows-examined, explain-index, prod-like-data, cold-cache, background-parallel]

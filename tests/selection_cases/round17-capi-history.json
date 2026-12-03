@@ -1,0 +1,54 @@
+{
+  "task": "第十七轮真实任务：c-api 问答回放的媒体卡片撑爆 historyCache，问答后的电商轮拿不到历史（修 bug / 后端 / Java / 大模型链路）",
+  "why": "开工时库里有对应经验的约 89%，但 wskill rules 只选中 22%。这份样例固定那次的画像：该选中的必须选中，复盘判定无关、已收窄的必须不选中。改选择逻辑或规则 when 时跑它。",
+  "cases": [
+    {
+      "name": "开工画像",
+      "profile": {"operations": ["code-change", "fix-bug"], "languages": ["java"], "surfaces": ["server", "llm"],
+                  "effects": ["user-facing"], "platforms": ["server"], "phase": "design"},
+      "mustSelect": {
+        "evidence-before-done": "#5 #6 #9：先红后绿、门禁抖动用例要在基线上证明、存量 Checkstyle 违规只比改动文件",
+        "redlines": "always",
+        "protect-others-work": "只暂存本任务文件；c-api 门禁里别人的抖动用例不动",
+        "no-secrets-in-git": "提交前扫描",
+        "fix-at-root": "#1 #3：不调大 128000；新旧两条路径都改",
+        "minimal-necessary-change": "#2：复用已有围栏过滤还是新写",
+        "java-service": "Java 服务硬约束与 Checkstyle",
+        "model-visible-logged": "#4：存下的历史要等于读取方实际用的内容",
+        "observability": "#10：超限整段丢弃没有日志"
+      },
+      "mustNotSelect": {
+        "action-compiler-boundary": "Agent 输出驱动业务状态；本任务没有",
+        "sandbox-control-plane": "Agent 沙箱；本任务没有",
+        "unknown-outcome-reconcile": "不可重复的外部写；本任务没有",
+        "upstream-enum-governance": "上游协议枚举；本任务没有",
+        "scorer-integrity": "评分器 / 裁判；本任务没有",
+        "rag-knowledge-lifecycle": "RAG 入库与召回；本任务没有",
+        "completion-judgment": "Agent 完成判定；第十七轮复盘判无关",
+        "human-in-the-loop": "人工审批挂起；第十七轮复盘判无关",
+        "query-performance-budget": "SQL 与扫描；第十七轮复盘判无关"
+      },
+      "knownNoise": ["key-dimensions", "retrieval-honesty", "schema-at-boundary", "tool-contracts"]
+    },
+    {
+      "name": "按实际改动重选",
+      "profile": {"operations": ["code-change", "fix-bug", "change-storage-format"], "languages": ["java"],
+                  "surfaces": ["server", "llm"], "effects": ["user-facing", "data"], "platforms": ["server"], "phase": "verify"},
+      "mustSelect": {
+        "schema-migration": "#8：存量会话在上线瞬间仍可能 0 轮",
+        "model-visible-logged": "#4",
+        "fix-at-root": "#1 #3"
+      },
+      "mustNotSelect": {
+        "unknown-outcome-reconcile": "有 data 副作用，但没有外部写调用",
+        "query-performance-budget": "改存储格式不是改查询"
+      }
+    },
+    {
+      "name": "同一画像用别名写",
+      "sameAs": "开工画像",
+      "profile": {"operations": ["implement", "bugfix"], "languages": ["java"], "surfaces": ["backend", "agent"],
+                  "effects": ["user-facing"], "platforms": ["backend"], "phase": "plan"}
+    }
+  ]
+}

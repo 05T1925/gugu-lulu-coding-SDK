@@ -4,7 +4,7 @@ level: should
 description: 给 Agent 接入代码执行/文件/Shell 沙箱时读：生命周期由控制面独占、执行面只做数据通道；逻辑会话、物理实例、运行租约三者分开建模；归属键来自可信身份；先探测再宣告就绪；沙箱不可用时严格失败，不回退到本地执行。
 defaultVisibility: visible
 when:
-  operations: [code-change, design]
+  operations: [change-agent-tool]
   surfaces: [server, llm]
 phases: [design, implement, review]
 verification: [lifecycle-single-owner, trusted-owner-key, probe-before-ready, fail-closed-no-local-fallback]

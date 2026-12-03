@@ -4,7 +4,7 @@ level: must
 description: 让 Agent 驱动业务状态变化（建任务、改画布、扣额度、推审、改配置、宣布完成）时读：模型只输出结构化 Action，由确定性命令层按 schema→身份→状态→白名单→预算→幂等→目标版本的顺序校验后才执行；金额、处罚这类不可逆动作模型只能出草案；哪个 Agent 接管由后端按入口固定；「完成」分技术完成、用户采纳、业务生效三层分别记录。
 defaultVisibility: visible
 when:
-  operations: [code-change, design]
+  operations: [change-agent-action]
   surfaces: [server, llm]
 phases: [design, implement, review]
 verification: [action-schema-validated, ordered-checks, draft-only-irreversible, layered-completion]

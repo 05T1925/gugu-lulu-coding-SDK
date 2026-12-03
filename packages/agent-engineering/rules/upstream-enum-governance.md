@@ -4,7 +4,7 @@ level: should
 description: 服务依赖上游 Agent/中台服务、上游协议枚举会渗进下游多个文件时读：设唯一防腐层、枚举遍历契约测试、子类型兜底、能力协商与消费者驱动契约，让上游加枚举不再改下游 N 处。
 defaultVisibility: visible
 when:
-  operations: [code-change, design]
+  operations: [call-external, change-contract]
   surfaces: [server, llm]
 phases: [design, implement, review]
 verification: [single-translation-point, enum-contract-test, unknown-fallback, capability-negotiation]
