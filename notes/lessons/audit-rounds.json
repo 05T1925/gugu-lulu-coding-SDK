@@ -202,6 +202,13 @@
       "removed": [],
       "restored": [],
       "note": "选择器专项：wskill profile --diff 从 diff 反推画像（信号表 55 条），不写新卡、不改规则内容"
+    },
+    {
+      "round": 21,
+      "date": "2026-12-03",
+      "removed": [],
+      "restored": [],
+      "note": "第三个真实任务（c-api 降级日志）验证反推器；补 retry 下划线信号；三方证据源无新增卡，截屏/剪贴板正式放弃"
     }
   ]
 }
