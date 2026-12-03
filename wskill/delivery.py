@@ -1,7 +1,8 @@
 """轻量交付记录：一件成型的工作做了什么、在哪些仓库、哪些分支和 MR、交付了什么。
 
-存在 ``<root>/deliveries/<YYYY-MM-DD>-<slug>/manifest.json``，默认被 .gitignore 忽略
-（个人记录，需要时再挑着沉淀进 notes/）。
+存在 ``<记录目录>/deliveries/<YYYY-MM-DD>-<slug>/manifest.json``（个人记录，需要时再挑着沉淀进 notes/）。
+记录目录由 ``records.locate`` 决定：wskill 管理的项目里是仓库根（.gitignore 已忽略 deliveries/），
+别人的仓库里默认写到仓库外，不进对方的 Git 树。
 
 流程约定：
 1. 开工先搜：``wskill delivery list --status in-progress <关键词>``，对得上就 update，没有才 create。
@@ -129,7 +130,8 @@ def update(root: Path, name: str, patch: dict[str, Any]) -> dict[str, Any]:
     return manifest
 
 
-def close(root: Path, name: str) -> dict[str, Any]:
+def close(root: Path, name: str, gate_root: Path | None = None, gate_record: Path | None = None) -> dict[str, Any]:
+    """收口。``gate_root`` / ``gate_record``：交付记录写在仓库外时，门禁证据要按代码所在的仓库和对应的记录查。"""
     manifest = load(root, name)
     if manifest.get("status") == "closed":
         return manifest
@@ -145,7 +147,7 @@ def close(root: Path, name: str) -> dict[str, Any]:
             missing.append(f"工作流还在 {state['current']} 阶段；走完 wskill flow advance 再收口")
     from wskill import gate  # 局部导入，避免循环依赖
 
-    evidence = gate.freshness(root)
+    evidence = gate.freshness(gate_root or root, gate_record)
     if evidence["state"] in ("failed", "stale"):
         missing.append(f"门禁证据不覆盖当前代码（{evidence['state']}）：{evidence['reason']}")
     if missing:

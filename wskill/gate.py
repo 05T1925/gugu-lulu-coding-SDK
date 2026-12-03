@@ -270,24 +270,27 @@ def worktree_snapshot(root: Path) -> dict[str, Any] | None:
     return {"head": head, "fingerprint": out.strip()}
 
 
-def record(root: Path, report: dict[str, Any]) -> dict[str, Any] | None:
-    """把一次真实执行（非 dry-run）的门禁结论和它验证的快照写到本地记录。"""
+def record(root: Path, report: dict[str, Any], record_path: Path | None = None) -> dict[str, Any] | None:
+    """把一次真实执行（非 dry-run）的门禁结论和它验证的快照写到本地记录。
+
+    ``record_path`` 默认是仓库内的 ``.wskill/last-gate.local.json``；别人的仓库里由 ``records.locate`` 给出仓库外的路径。
+    """
     snapshot = worktree_snapshot(root)
     if snapshot is None or report.get("verdict") not in ("passed", "failed"):
         return None
     from datetime import datetime, timezone
 
     entry = {"verdict": report["verdict"], "scope": report.get("scope"), **snapshot,
-             "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-    path = root / RECORD_PATH
+             "at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "repo": str(root)}
+    path = record_path or root / RECORD_PATH
     ensure_dir(path.parent)
     path.write_text(json.dumps(entry, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return entry
 
 
-def freshness(root: Path) -> dict[str, Any]:
+def freshness(root: Path, record_path: Path | None = None) -> dict[str, Any]:
     """门禁证据是否覆盖当前代码：none（没跑过）/ failed / stale（之后又改过）/ fresh。"""
-    path = root / RECORD_PATH
+    path = record_path or root / RECORD_PATH
     if not path.is_file():
         return {"state": "none", "reason": "还没有门禁记录：先跑 wskill gate"}
     try:

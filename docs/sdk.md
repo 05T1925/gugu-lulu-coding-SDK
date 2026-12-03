@@ -22,6 +22,7 @@
 | `gate` | 按改动路径选检查并执行 |
 | `evidence` | plan / execute / resume、计划指纹、六态证据、脱敏 |
 | `delivery` / `flow` | 交付记录；阶段状态机与决策账本 |
+| `records` | 交付、决策、门禁记录写在哪（别人的仓库里默认写到仓库外） |
 | `lessons` | 经验卡片 |
 | `init` / `install` | 给项目铺骨架；把投影软链到各宿主 |
 
@@ -79,7 +80,7 @@ wskill gate [--base REF] [--all] [--only 名]... [--dry-run] [--config 路径]
 
 配置与选择规则见 `packages/core/skills/verify-gate/references/gate-config.md`。
 
-完整执行（非 `--dry-run`、非 `--only`）后，结论和它验证的快照（用临时索引把整个工作区——含未跟踪文件——写成 Git 树后的树哈希；门禁记录和 `deliveries/` 不计入，不动真实暂存区）写到 `.wskill/last-gate.local.json`（不进 Git）。`wskill gate --fresh` 不跑检查，只报证据状态：`none`（没跑过）、`failed`、`stale`（验证之后内容又改了：修改、新增或删除文件；把验证过的内容原样提交不算改动）、`fresh`，只有 `fresh` 退出码为 0。`wskill delivery close` 遇到 `failed` 或 `stale` 拒绝收口；没有记录时照常收口，并在交付记录里写一条 finding。库函数：`gate.worktree_snapshot`、`gate.record`、`gate.freshness`。
+完整执行（非 `--dry-run`、非 `--only`）后，结论和它验证的快照（用临时索引把整个工作区——含未跟踪文件——写成 Git 树后的树哈希；门禁记录和 `deliveries/` 不计入，不动真实暂存区）写到门禁记录：wskill 管理的项目里是 `.wskill/last-gate.local.json`（不进 Git），别人的仓库里默认在仓库外（见下一节「记录写在哪」）。`wskill gate --fresh` 不跑检查，只报证据状态：`none`（没跑过）、`failed`、`stale`（验证之后内容又改了：修改、新增或删除文件；把验证过的内容原样提交不算改动）、`fresh`，只有 `fresh` 退出码为 0。`wskill delivery close` 遇到 `failed` 或 `stale` 拒绝收口；没有记录时照常收口，并在交付记录里写一条 finding。库函数：`gate.worktree_snapshot`、`gate.record`、`gate.freshness`。
 
 ## 交付、阶段、决策
 
@@ -102,6 +103,17 @@ wskill lesson churn [--worktree] [--record [--note 说明]]   # 存量审计：�
 ```
 
 `lesson churn` 从 Git 历史逐提交统计经验卡目录的删除、新增和拆回（删后又恢复的号；同号改文件名不算删）。有轮次台账 `notes/lessons/audit-rounds.json` 时按台账分轮，0 张的轮次也占一轮；Git 里删了却没登记的卡算作本轮；台账记了而 Git 里没删过的报 `LEDGER_MISMATCH`（error），台账格式不对或轮次号不递增报 `LEDGER_INVALID`。`--record` 把本轮追加进台账（没有台账时新建）。没有台账时退回旧做法：只把删过卡的提交当作审计轮次，输出每轮删卡数、上一轮的数、是否递减，以及审计记录里必须原样抄的一行「本轮合并数量 X，相比上一轮（Y 张）是否递减：是/否」。`--worktree` 把未提交的改动算作本轮。连续两轮删卡数没有递减（`lessons.AUDIT_STOP_STREAK`；0 张的轮次不计入）报 `LESSON_AUDIT_STOP` 并以 1 退出：必须停止存量审计。记录模板见 `packages/core/skills/experience-capture/references/audit-record-template.md`。库函数：`lessons.churn`、`lessons.audit_verdict`、`lessons.load_ledger`、`lessons.ledger_verdict`、`lessons.record_round`、`lessons.verdict_line`。
+
+### 记录写在哪
+
+`delivery`、`flow`、`decide`、`decisions`、`gate` 会写记录（交付记录、决策账本、阶段文件、门禁记录）。在别人的仓库里用 wskill 时，这些路径既不属于对方、也没被 Git 忽略，写进去会出现在对方的 `git status` 里，一次 `git add -A` 就提交上去了。所以按下面的顺序决定位置（`records.locate`）：
+
+1. `--records 目录`，其次环境变量 `WSKILL_RECORDS_DIR`：写到指定目录。
+2. 不是 Git 仓库：写在根目录。
+3. wskill 管理的项目（有 `.wskill/gate.json` 或 `wskill.config.json`），或 `deliveries/` 与 `.wskill/last-gate.local.json` 在这个仓库里都会被 Git 忽略（比如自己在 `.git/info/exclude` 里加了）：写仓库内，和以前一样。
+4. 其他情况：写到仓库外 `$WSKILL_HOME/state/<仓库名>-<哈希>/`（默认 `~/.wskill/state/`）。交付记录按仓库放 `deliveries/`，同一仓库的多个 worktree 共用；门禁记录按 worktree 放 `gates/<目录名>-<哈希>.local.json`。仓库里没有 `.wskill/gate.json` 时，`wskill gate` 用这个目录下的 `gate.json` 当门禁配置。
+
+记录写到仓库外时，`delivery create` 和 `gate` 的输出会给出绝对路径；`--json` 输出带 `records`（mode / records / gateRecord）。`delivery close` 按代码所在仓库算快照、按对应的门禁记录判断证据是否新鲜。
 
 工作流定义在 `spec/workflows.json`；`human_gates` 列出的阶段是人工门禁（默认：feature 的 design/verify、bugfix 的 fix、refactor 的 design、agent-build 的 contract/verify），推进时没有 `--approved-by` 就报 `HUMAN_GATE`。放行人必须是明确同意的用户，Agent 不得自己填。每次推进追加到交付目录的 `flow-history.jsonl`。决策 type：design / review / test-judgment / root-cause / scope / authorize / risk-accept / other；action：accept / reject / rollback / skip / pass / block / fix / defer / escalate。
 

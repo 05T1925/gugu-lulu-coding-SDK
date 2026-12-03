@@ -13,7 +13,7 @@ metadata:
 
 # delivery-log：一件事一份记录
 
-记录放在项目根的 `deliveries/<日期>-<slug>/manifest.json`（默认不进 Git，是你自己的工作台账）。
+记录放在 `deliveries/<日期>-<slug>/manifest.json`（不进 Git，是你自己的工作台账）：wskill 管理的项目里在项目根；在别人的仓库里默认写到仓库外的 `~/.wskill/state/<仓库名>-<哈希>/`，不进对方的 Git 树（`--records 目录` 可另指定）。
 
 ## 哪些要建
 

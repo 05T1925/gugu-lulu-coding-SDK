@@ -1,5 +1,7 @@
 import json
+import os
 import unittest
+from pathlib import Path
 
 from tests.helpers import TempRepo, git, run_cli, write
 from wskill import gate
@@ -163,3 +165,75 @@ class FreshnessTest(unittest.TestCase):
             self.assertTrue(snapshot["fingerprint"], snapshot)
             git(root, "add", "-A")                                 # 只是暂存，内容没变
             self.assertEqual(gate.freshness(root)["state"], "fresh")
+
+
+class RecordsLocationTest(unittest.TestCase):
+    """别人的仓库里用 wskill：交付、决策、门禁记录默认写到仓库外，不进对方的 Git 树。"""
+
+    def setUp(self):
+        import tempfile
+        from unittest import mock
+        self._home = tempfile.TemporaryDirectory()
+        self._env = mock.patch.dict(os.environ, {"WSKILL_HOME": self._home.name})
+        self._env.start()
+        os.environ.pop("WSKILL_RECORDS_DIR", None)
+
+    def tearDown(self):
+        self._env.stop()
+        self._home.cleanup()
+
+    def test_foreign_repo_writes_outside_and_gate_still_works(self):
+        from wskill import records
+        with TempRepo() as root:
+            write(root, "a.py", "x = 1\n")
+            git(root, "add", "."); git(root, "commit", "-qm", "init")
+            where = records.locate(root)
+            self.assertEqual(where.mode, "outside")
+            self.assertTrue(str(where.records_root).startswith(self._home.name))
+            # 门禁配置也放仓库外
+            outside_config = where.records_root / "gate.json"
+            outside_config.parent.mkdir(parents=True, exist_ok=True)
+            outside_config.write_text(json.dumps({"version": 1, "checks": [{"name": "ok", "command": "true"}]}),
+                                      encoding="utf-8")
+            code, payload = run_cli("gate", "--root", str(root))
+            self.assertEqual((code, payload["recorded"]["verdict"]), (0, "passed"))
+            code, payload = run_cli("delivery", "create", "fix-x", "--title", "t", "--kind", "bugfix", "--root", str(root))
+            self.assertEqual(code, 0)
+            name = payload["manifest"]["name"]
+            run_cli("decide", name, "--root", str(root),
+                    stdin=json.dumps({"type": "design", "subject": "s", "action": "accept", "reason": "r"}))
+            self.assertEqual(git(root, "status", "--porcelain"), "")      # 对方仓库里什么都没多
+            self.assertTrue((where.records_root / "deliveries" / name / "decisions.jsonl").is_file())
+            code, payload = run_cli("gate", "--fresh", "--root", str(root))
+            self.assertEqual((code, payload["state"]), (0, "fresh"))
+            run_cli("delivery", "update", name, "--root", str(root), stdin=json.dumps({"summary": "修好了"}))
+            write(root, "a.py", "x = 2\n")                                   # 收口按代码所在仓库查证据
+            code, payload = run_cli("delivery", "close", name, "--root", str(root))
+            self.assertEqual((code, payload["error"]["code"]), (1, "INCOMPLETE"))
+
+    def test_worktrees_share_deliveries_but_not_gate_records(self):
+        from wskill import records
+        with TempRepo() as root:
+            other = Path(str(root) + "-wt")
+            git(root, "worktree", "add", "-q", "-b", "topic", str(other))
+            try:
+                a, b = records.locate(root), records.locate(other)
+                self.assertEqual(a.records_root, b.records_root)
+                self.assertNotEqual(a.gate_record, b.gate_record)
+            finally:
+                git(root, "worktree", "remove", "--force", str(other))
+
+    def test_in_repo_when_managed_ignored_or_explicit(self):
+        from wskill import records
+        with TempRepo() as root:
+            write(root, ".git/info/exclude", "deliveries/\n.wskill/\n")       # 用的人自己在本地忽略了
+            self.assertEqual(records.locate(root).mode, "ignored")
+            self.assertEqual(records.locate(root).records_root, root)
+        with TempRepo() as root:
+            gate_config(root, [{"name": "ok", "command": "true"}])
+            self.assertEqual(records.locate(root).mode, "managed")
+        with TempRepo() as root, TempRepo(git_init=False) as elsewhere:
+            where = records.locate(root, str(elsewhere))
+            self.assertEqual((where.mode, where.records_root), ("explicit", elsewhere))
+            os.environ["WSKILL_RECORDS_DIR"] = str(elsewhere)
+            self.assertEqual(records.locate(root).mode, "env")

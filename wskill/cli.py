@@ -37,7 +37,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from wskill import (__version__, config, delivery, evidence, flow, gate, init, install, lessons, materials,
-                    projection, rules, scan)
+                    projection, records, rules, scan)
 from wskill.common import Diagnostic, Report, emit, find_root, package_root, relpath
 
 ROOT_MARKERS = (".wskill", "packages", ".git")
@@ -403,16 +403,24 @@ def cmd_scan(args: argparse.Namespace) -> int:
 
 def cmd_gate(args: argparse.Namespace) -> int:
     root = _root(args, (".wskill", ".git"))
+    where = records.locate(root, args.records)
     if args.fresh:
-        state = gate.freshness(root)
+        state = gate.freshness(root, where.gate_record)
         lines = [f"门禁证据：{state['state']}" + (f"（{state['reason']}）" if state.get("reason") else "")]
-        emit({"ok": state["state"] == "fresh", "command": "gate", **state}, args.json, lines)
+        if where.outside:
+            lines.append(f"门禁记录在仓库外：{where.gate_record}")
+        emit({"ok": state["state"] == "fresh", "command": "gate", **state, "records": where.to_dict()}, args.json, lines)
         return 0 if state["state"] == "fresh" else 1
+    config_path = args.config or (str(where.gate_config()) if where.gate_config() else None)
     report = gate.run(root, base=args.base, force_all=args.all, only=args.only, dry_run=args.dry_run,
-                      config_path=args.config)
+                      config_path=config_path)
     if not args.dry_run and not args.only:
-        report["recorded"] = gate.record(root, report)
-    emit(report, args.json, gate.render(report))
+        report["recorded"] = gate.record(root, report, where.gate_record)
+    report["records"] = where.to_dict()
+    lines = gate.render(report)
+    if where.outside and report.get("recorded"):
+        lines.append(f"门禁记录写在仓库外（{where.note}）：{where.gate_record}")
+    emit(report, args.json, lines)
     return 0 if report["ok"] else 1
 
 
@@ -460,8 +468,13 @@ def cmd_install(args: argparse.Namespace) -> int:
 
 # ---------------------------------------------------------------- delivery / flow / decide / lesson
 
+def _where(args: argparse.Namespace) -> records.Location:
+    return records.locate(_root(args, (".wskill", ".git")), getattr(args, "records", None))
+
+
 def _delivery_root(args: argparse.Namespace) -> Path:
-    return _root(args, (".wskill", ".git"))
+    """交付记录、决策账本、工作流阶段写在哪：见 records.locate（别人的仓库里默认写到仓库外）。"""
+    return _where(args).records_root
 
 
 def cmd_delivery(args: argparse.Namespace) -> int:
@@ -482,14 +495,19 @@ def cmd_delivery(args: argparse.Namespace) -> int:
             if args.kind:
                 data["kind"] = args.kind
             manifest = delivery.create(root, args.name, data)
-            payload = {"ok": True, "command": "delivery create", "manifest": manifest}
-            lines = [f"已建：{manifest['name']}（{relpath(delivery.manifest_path(root, manifest['name']), root)}）"]
+            where = _where(args)
+            payload = {"ok": True, "command": "delivery create", "manifest": manifest, "records": where.to_dict()}
+            path = delivery.manifest_path(root, manifest["name"])
+            lines = [f"已建：{manifest['name']}（{path if where.outside else relpath(path, root)}）"]
+            if where.outside:
+                lines.append(f"记录写在仓库外：{where.note}")
         elif args.action == "update":
             manifest = delivery.update(root, args.name, _read_stdin_json(required=True))
             payload = {"ok": True, "command": "delivery update", "manifest": manifest}
             lines = [f"已更新：{manifest['name']}"]
         else:
-            manifest = delivery.close(root, args.name)
+            where = _where(args)
+            manifest = delivery.close(root, args.name, where.repo_root, where.gate_record)
             payload = {"ok": True, "command": "delivery close", "manifest": manifest}
             lines = [f"已收口：{manifest['name']}"]
     except delivery.DeliveryError as error:
@@ -725,6 +743,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_scan)
 
     p = add("gate", "按改动路径跑验证门禁")
+    p.add_argument("--records", help="记录写到这个目录（交付、决策、门禁记录）；默认 wskill 管理的项目写仓库内、别人的仓库写到 $WSKILL_HOME/state/ 下")
     p.add_argument("--base", help="比较的 base ref（默认上游分支或 origin/HEAD）")
     p.add_argument("--all", action="store_true", help="不管改动，全跑")
     p.add_argument("--only", action="append", help="只跑指定名字的检查，可重复")
@@ -749,6 +768,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_install)
 
     p = add("delivery", "交付记录")
+    p.add_argument("--records", help="记录写到这个目录（交付、决策、门禁记录）；默认 wskill 管理的项目写仓库内、别人的仓库写到 $WSKILL_HOME/state/ 下")
     p.add_argument("action", choices=("list", "show", "create", "update", "close"))
     p.add_argument("name", nargs="?", help="create 时写 slug；其余写完整名字")
     p.add_argument("words", nargs="*", help="list 的关键词")
@@ -758,6 +778,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_delivery)
 
     p = add("flow", "交付的阶段状态机")
+    p.add_argument("--records", help="记录写到这个目录（交付、决策、门禁记录）；默认 wskill 管理的项目写仓库内、别人的仓库写到 $WSKILL_HOME/state/ 下")
     p.add_argument("action", choices=("start", "status", "advance"))
     p.add_argument("name")
     p.add_argument("--workflow")
@@ -765,10 +786,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_flow)
 
     p = add("decide", "往交付的决策账本追加一条（stdin JSON）")
+    p.add_argument("--records", help="记录写到这个目录（交付、决策、门禁记录）；默认 wskill 管理的项目写仓库内、别人的仓库写到 $WSKILL_HOME/state/ 下")
     p.add_argument("name")
     p.set_defaults(func=cmd_decide)
 
     p = add("decisions", "列出交付的决策账本")
+    p.add_argument("--records", help="记录写到这个目录（交付、决策、门禁记录）；默认 wskill 管理的项目写仓库内、别人的仓库写到 $WSKILL_HOME/state/ 下")
     p.add_argument("name")
     p.set_defaults(func=cmd_decisions)
 
