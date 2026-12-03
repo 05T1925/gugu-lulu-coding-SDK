@@ -195,6 +195,13 @@
       "removed": [],
       "restored": [],
       "note": "阶段三：选用索引、README 定位段、面试简述；不做存量审计、不新增卡"
+    },
+    {
+      "round": 20,
+      "date": "2026-12-03",
+      "removed": [],
+      "restored": [],
+      "note": "选择器专项：wskill profile --diff 从 diff 反推画像（信号表 55 条），不写新卡、不改规则内容"
     }
   ]
 }
