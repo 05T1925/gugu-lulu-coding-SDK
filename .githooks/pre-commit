@@ -1,21 +1,21 @@
 #!/bin/sh
-# 本仓自己的提交前检查：扫描暂存区新增行，并检查物料格式。
-# 用仓库内的 bin/wskill，不依赖全局安装。
+# 本仓提交前检查：暂存区敏感信息扫描 + 轻量门禁（物料 / 投影 / 扫描 / 空白，约几秒）。
+# 单测与 E2E 不在这里跑：推送前的 pre-push 做逐提交扫描，完整门禁用 bin/wskill gate。
+# 绕过：git commit --no-verify 仍然可用——但请把它当成有意识的选择，在提交信息里写明原因。
 set -u
 
 repo_root=$(git rev-parse --show-toplevel)
 
 "$repo_root/bin/wskill" scan --staged || {
-  echo "提交被拦下：暂存内容含敏感信息（本机路径 / 密钥 / 敏感词）。确需保留的行在行尾加注释 wskill-scan: ignore" >&2
+  echo "提交被拦下：暂存内容含敏感信息（本机路径 / 密钥 / 敏感词），位置见上面的 路径:行号。" >&2
+  echo "确需保留的行在行尾加注释 wskill-scan: ignore。" >&2
+  echo "如确需绕过：git commit --no-verify，并在提交信息里写明绕过原因。" >&2
   exit 1
 }
 
-# 物料在 packages/ 和 notes/ 下；检查器本身（wskill/materials.py 等）改了也要跑。
-# 2026-12 之前这里匹配的是旧布局 skills|rules|notes，packages/ 下的改动一直没被检查。
-if git diff --cached --name-only | grep -qE '^(packages|notes|spec)/|^wskill\.config\.json$|^wskill/(materials|frontmatter|lessons)\.py$'; then
-  "$repo_root/bin/wskill" check || {
-    echo "提交被拦下：物料格式检查没通过" >&2
-    exit 1
-  }
-fi
+"$repo_root/bin/wskill" gate --quick --base HEAD || {
+  echo "提交被拦下：轻量门禁没通过（物料 / 投影 / 敏感信息 / 空白），位置见上面的输出。" >&2
+  echo "完整验证：bin/wskill gate（含单测）；如确需绕过：git commit --no-verify，并在提交信息里写明原因。" >&2
+  exit 1
+}
 exit 0

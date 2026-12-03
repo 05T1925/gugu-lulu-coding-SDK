@@ -99,7 +99,12 @@ cd ~/code/my-project
 wskill init --apply            # 只新增，不覆盖已有文件
 wskill gate --dry-run
 
-# 5. 运行时：两个示例都能离线跑
+# 5. 打开本仓的提交 / 推送钩子（一条命令）
+git config core.hooksPath .githooks
+#    提交前：敏感信息扫描 + 轻量门禁（物料 / 投影 / 空白，约几秒）；推送前：逐提交扫描
+#    绕过：git commit --no-verify 可用，但请在提交信息里写明原因
+
+# 6. 运行时：两个示例都能离线跑
 cd wentao-skill/runtime && node examples/quickstart.mjs && node examples/flow-research.mjs
 ```
 

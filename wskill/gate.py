@@ -311,7 +311,7 @@ def freshness(root: Path, record_path: Path | None = None) -> dict[str, Any]:
 
 
 def run(root: Path, base: str | None = None, force_all: bool = False, only: list[str] | None = None,
-        dry_run: bool = False, config_path: str | None = None) -> dict[str, Any]:
+        dry_run: bool = False, config_path: str | None = None, quick: bool = False) -> dict[str, Any]:
     config, diags = load_config(root, config_path)
     checks = [Check.from_dict(item) for item in config.get("checks", [])
               if isinstance(item, dict) and item.get("name") and item.get("command")]
@@ -321,6 +321,9 @@ def run(root: Path, base: str | None = None, force_all: bool = False, only: list
             diags.append(Diagnostic("gate", "CHECK_UNKNOWN", f"没有叫 {name} 的检查"))
         checks = [check for check in checks if check.name in only]
 
+    if quick:
+        # 提交前的轻量门禁：只跑 static / metric，单测与 E2E 留给完整门禁或推送前
+        checks = [check for check in checks if check.kind not in ("unit", "e2e")]
     resolved, base_note = resolve_base(root, base)
     files: list[str] | None
     try:
@@ -331,6 +334,8 @@ def run(root: Path, base: str | None = None, force_all: bool = False, only: list
 
     if force_all:
         scope = "全跑：--all"
+    elif quick:
+        scope = "轻量：--quick（只跑 static / metric，单测与 E2E 不在此列）" + f"，{base_note}"
     elif files is None:
         scope = f"全跑：{base_note}"
     elif unjudged:
@@ -358,6 +363,7 @@ def run(root: Path, base: str | None = None, force_all: bool = False, only: list
     has_config_error = any(item.level == "error" for item in diags)
     verdict = "planned" if dry_run else ("failed" if failed or has_config_error else "passed")
     return {
+        "quick": quick,
         "ok": verdict in ("passed", "planned"),
         "command": "gate",
         "verdict": verdict,

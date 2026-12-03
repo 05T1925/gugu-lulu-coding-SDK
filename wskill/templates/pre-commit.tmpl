@@ -7,7 +7,16 @@ if command -v wskill >/dev/null 2>&1; then
   wskill scan --staged
   status=$?
   if [ "$status" -eq 1 ]; then
-    echo "提交被拦下：上面列出的行含敏感信息。确需保留的行在行尾加注释 wskill-scan: ignore" >&2
+    echo "提交被拦下：上面列出的行含敏感信息（路径:行号）。确需保留的行在行尾加注释 wskill-scan: ignore" >&2
+    echo "如确需绕过：git commit --no-verify，并在提交信息里写明原因" >&2
+    exit 1
+  fi
+  # 轻量门禁：物料 / 静态 / 扫描，约几秒；单测与 E2E 不在这里跑
+  wskill gate --quick --base HEAD
+  status=$?
+  if [ "$status" -eq 1 ]; then
+    echo "提交被拦下：轻量门禁没通过，位置见上面的输出。完整验证：wskill gate" >&2
+    echo "如确需绕过：git commit --no-verify，并在提交信息里写明原因" >&2
     exit 1
   fi
   exit 0

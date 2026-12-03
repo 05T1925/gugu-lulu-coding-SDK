@@ -600,8 +600,8 @@ def cmd_gate(args: argparse.Namespace) -> int:
         return 0 if state["state"] == "fresh" else 1
     config_path = args.config or (str(where.gate_config()) if where.gate_config() else None)
     report = gate.run(root, base=args.base, force_all=args.all, only=args.only, dry_run=args.dry_run,
-                      config_path=config_path)
-    if not args.dry_run and not args.only:
+                      config_path=config_path, quick=args.quick)
+    if not args.dry_run and not args.only and not args.quick:  # 轻量门禁不写证据：它没跑单测，不能冒充完整验证
         report["recorded"] = gate.record(root, report, where.gate_record)
     report["records"] = where.to_dict()
     lines = gate.render(report)
@@ -809,7 +809,7 @@ def _lesson_churn(root: Path, folder: Path, args: argparse.Namespace) -> int:
     line = lessons.verdict_line(verdict["current"])
     recorded = None
     if args.record and report.ok:
-        recorded = lessons.record_round(folder, verdict, args.note or "", added=args.added)
+        recorded = lessons.record_round(folder, verdict, args.note or "", added=args.added, kind=args.round_kind)
         ledger = lessons.load_ledger(folder) or []
     direction = lessons.direction_shift(ledger or [])
     if direction["trigger"]:
@@ -956,6 +956,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dry-run", action="store_true", help="只列出会跑什么")
     p.add_argument("--fresh", action="store_true", help="不跑检查，只看最近一次门禁是否覆盖当前代码")
     p.add_argument("--config", help="门禁配置路径（默认 .wskill/gate.json）")
+    p.add_argument("--quick", action="store_true", help="轻量：只跑 static / metric，供 pre-commit；不写门禁证据")
     p.set_defaults(func=cmd_gate)
 
     p = add("init", "给项目铺 Agent 工作台骨架")
@@ -1008,6 +1009,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--record", action="store_true", help="churn 把本轮（含 0 张）登记进 notes/lessons/audit-rounds.json")
     p.add_argument("--note", help="churn --record 时这一轮的说明")
     p.add_argument("--added", type=int, help="churn --record 时本轮新增卡数；不写按未提交的新卡数算（本轮早些时候已提交的要自己补上）")
+    p.add_argument("--round-kind", dest="round_kind", choices=("evidence", "audit", "engineering", "docs"),
+                   help="本轮性质：engineering 表示有工程 / 真实任务产出，会打断「零产出转方向」的连续计数")
     p.add_argument("--title")
     p.add_argument("--kind", choices=materials.LESSON_KINDS)
     p.add_argument("--tags", help="逗号分隔")
