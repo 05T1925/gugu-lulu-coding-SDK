@@ -113,6 +113,8 @@ wskill scan --staged | --worktree | --since REF | --all | --push  [--deny 词] [
 
 `--since REF` 逐个提交扫 `REF..HEAD`：每个提交相对父提交新增的行、每个提交的说明、每个提交带进的 blob 大小。推上去的是每一个提交，不只是最终的净改动——中间提交加进来、后面又删掉的敏感词，净 diff 里看不到，历史里照样在。命中位置写成 `路径@短提交号:行`，提交说明写成 `:提交说明@短提交号:行`；合并提交只扫说明。
 
+对拍入口：`wskill scan-compare --old 旧清单 --new 新清单 [--legacy-old] [--paths a.py,b.py]`。默认扫全仓跟踪与未跟踪文件，逐行对比两套规则，输出「消除的命中」（只列不判，逐条人工确认是误伤还是漏判）和「新增的命中」（必须为空，否则退出码 1）。`--legacy-old` 让旧侧用纯子串匹配，用于验证「改匹配规则」而不是改词表的场景。库函数：`scan.compare_rulesets`、`scan.read_word_list`。
+
 ## gate
 
 ```bash
@@ -143,7 +145,7 @@ wskill lesson list [关键词] [--kind 类型]
 wskill lesson churn [--worktree] [--record [--note 说明]]   # 存量审计：每轮删卡数与停止条件；--record 登记本轮
 ```
 
-`lesson churn` 从 Git 历史逐提交统计经验卡目录的删除、新增和拆回（删后又恢复的号；同号改文件名不算删）。有轮次台账 `notes/lessons/audit-rounds.json` 时按台账分轮，0 张的轮次也占一轮；Git 里删了却没登记的卡算作本轮；台账记了而 Git 里没删过的报 `LEDGER_MISMATCH`（error），台账格式不对或轮次号不递增报 `LEDGER_INVALID`。`--record` 把本轮追加进台账（没有台账时新建）。没有台账时退回旧做法：只把删过卡的提交当作审计轮次，输出每轮删卡数、上一轮的数、是否递减，以及审计记录里必须原样抄的一行「本轮合并数量 X，相比上一轮（Y 张）是否递减：是/否」。`--worktree` 把未提交的改动算作本轮。连续两轮删卡数没有递减（`lessons.AUDIT_STOP_STREAK`；0 张的轮次不计入）报 `LESSON_AUDIT_STOP` 并以 1 退出：必须停止存量审计。记录模板见 `packages/core/skills/experience-capture/references/audit-record-template.md`。库函数：`lessons.churn`、`lessons.audit_verdict`、`lessons.load_ledger`、`lessons.ledger_verdict`、`lessons.record_round`、`lessons.verdict_line`。
+`lesson churn` 从 Git 历史逐提交统计经验卡目录的删除、新增和拆回（删后又恢复的号；同号改文件名不算删）。有轮次台账 `notes/lessons/audit-rounds.json` 时按台账分轮，0 张的轮次也占一轮；Git 里删了却没登记的卡算作本轮；台账记了而 Git 里没删过的报 `LEDGER_MISMATCH`（error），台账格式不对或轮次号不递增报 `LEDGER_INVALID`。`--record [--added N]` 把本轮追加进台账（没有台账时新建）；`added` 是本轮新增卡数，缺省按未提交的新卡数算，本轮早些时候已提交的要自己补上。另有显式的转方向判定：连续 3 轮「新增 0 张且未删卡」报 `LESSON_DIRECTION_SHIFT`（error），强制下一轮转方向——不再靠「同比是否递减」自证健康；`added` 缺字段的轮次按未知处理，不拿来凑零新增。库函数 `lessons.direction_shift`。没有台账时退回旧做法：只把删过卡的提交当作审计轮次，输出每轮删卡数、上一轮的数、是否递减，以及审计记录里必须原样抄的一行「本轮合并数量 X，相比上一轮（Y 张）是否递减：是/否」。`--worktree` 把未提交的改动算作本轮。连续两轮删卡数没有递减（`lessons.AUDIT_STOP_STREAK`；0 张的轮次不计入）报 `LESSON_AUDIT_STOP` 并以 1 退出：必须停止存量审计。记录模板见 `packages/core/skills/experience-capture/references/audit-record-template.md`。库函数：`lessons.churn`、`lessons.audit_verdict`、`lessons.load_ledger`、`lessons.ledger_verdict`、`lessons.record_round`、`lessons.verdict_line`。
 
 ### 记录写在哪
 

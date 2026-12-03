@@ -8,7 +8,7 @@
 
 ```bash
 wskill lesson churn --worktree              # 看本轮与上一轮
-wskill lesson churn --record --note "..."   # 收尾：把本轮写进 notes/lessons/audit-rounds.json
+wskill lesson churn --record --note "..." --added N   # 收尾：把本轮写进 notes/lessons/audit-rounds.json（含新增卡数）
 ```
 
 把输出里的这一行**原样**抄进结论：
@@ -61,3 +61,9 @@ wskill lesson churn --record --note "..."   # 收尾：把本轮写进 notes/les
 - 本轮合并数量 X，相比上一轮（Y 张）是否递减：是 / 否
 - `wskill lesson churn` 结论：未触发停止条件 / 必须停止存量审计
 - 卡片数：前 → 后；提交：
+
+## 转方向判定（第 23 轮起，硬约束）
+
+除了「同比是否递减」，台账还做一项显式判定：**连续 3 轮新增 0 张且未做存量审计，下一轮必须转方向**（真实任务或工程化），不再安排证据搜集或存量整理。触发时 `wskill lesson churn` 报 `LESSON_DIRECTION_SHIFT` 并以 1 退出。
+
+每轮记录必须写 `added`（本轮新增卡数）；没记的轮次按未知处理，不算零新增。

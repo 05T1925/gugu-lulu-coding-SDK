@@ -34,6 +34,8 @@ CARD_FILE_RE = re.compile(r"^(L\d{4,})-.*\.md$")
 AUDIT_STOP_STREAK = 2
 # 存量审计轮次台账：每轮一条，含 0 张的轮次；没有它，「上一轮」只能按删过卡的提交猜
 LEDGER_NAME = "audit-rounds.json"
+# 连续这么多轮「新增 0 且未做存量审计」就强制下一轮转方向：不再靠「同比是否递减」自证健康
+DIRECTION_ZERO_STREAK = 3
 SKIP_DIRS = {".git", "node_modules", ".venv", "dist"}
 
 TEMPLATE = """---
@@ -269,13 +271,29 @@ def ledger_verdict(git_rounds: list[ChurnRound], ledger: list[dict], streak: int
             "unknown": unknown, "restored": restored_git, "ledger": True}
 
 
-def record_round(folder: Path, verdict: dict, note: str = "") -> dict:
+def direction_shift(ledger: list[dict], streak: int = DIRECTION_ZERO_STREAK) -> dict:
+    """显式的健康判定：连续 ``streak`` 轮新增 0 张且未删卡（没做存量审计），强制下一轮转方向。
+
+    只数登记进台账的轮次；``added`` 缺失的轮次按未知处理，不算零新增（不拿缺数据凑结论）。
+    """
+    recent = ledger[-streak:]
+    trigger = len(recent) == streak and all(
+        not item["removed"] and item.get("added") == 0 for item in recent)
+    return {"trigger": trigger, "streak": streak,
+            "rounds": [{"round": item["round"], "added": item.get("added"), "removed": len(item["removed"])}
+                       for item in recent],
+            "message": ("连续 %d 轮新增 0 张且未做存量审计：下一轮必须转方向（真实任务 / 工程化），"
+                        "不要再安排证据搜集或存量整理" % streak) if trigger else "未触发转方向"}
+
+
+def record_round(folder: Path, verdict: dict, note: str = "", added: int | None = None) -> dict:
     """把本轮（未登记的删卡与拆回）写进台账，0 张也写。返回写入的那一条。"""
     path = folder / LEDGER_NAME
     data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"version": 1, "rounds": []}
     current = verdict["current"]
     entry = {"round": current["round"], "date": date.today().isoformat(), "removed": current["removed"],
-             "restored": current["restored"]}
+             "restored": current["restored"],
+             "added": (current.get("added", 0) if added is None else added)}
     if note:
         entry["note"] = note
     data.setdefault("rounds", []).append(entry)
