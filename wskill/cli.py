@@ -15,6 +15,7 @@
 
     wskill rules [--profile 文件|-]        按任务画像选出必须读的 Rule
     wskill scan --staged|--worktree|--since REF|--all|--push   敏感信息与大文件扫描（--push 供 pre-push hook）
+    wskill scan-compare --old A --new B [--legacy-old]     新旧规则集对拍：新增命中必须为空
     wskill gate [--base REF] [--all] [--only 名] [--dry-run] [--fresh]   按改动路径跑验证门禁；--fresh 只看证据是否覆盖当前代码
     wskill init [目录] [--apply] [--no-hooks] [--claude]   给项目铺 Agent 工作台骨架
     wskill install [--host claude,codex] [--bin] [--apply] [--uninstall]   把投影的 Skill 装到各宿主
@@ -490,6 +491,7 @@ def cmd_profile(args: argparse.Namespace) -> int:
                 what = (vocab.values("operations").get(op) or {}).get("when", "")
                 lines.append(f"  {op}：{what}")
                 lines.append(f"    加上后选中：{'、'.join(ids)}")
+    lines.append("注：fix-bug / refactor / add-feature / design 与 effects 属意图层，反推器不推——这是分工，不是漏报，需要人补。")
     lines.append("合并后的画像（确定项已并入）：")
     lines.append(json.dumps(profile, ensure_ascii=False, indent=2))
     lines.extend(d.render() for d in report.diagnostics)
@@ -515,6 +517,29 @@ def _rules_vocab(vocab: Any, args: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------- scan / gate
+
+def cmd_scan_compare(args: argparse.Namespace) -> int:
+    root = _root(args, (".git", ".wskill"))
+    try:
+        old_words = scan.read_word_list(Path(args.old))
+        new_words = scan.read_word_list(Path(args.new))
+    except OSError as error:
+        return _fail("scan-compare", "BAD_INPUT", str(error), args.json, 2)
+    paths = args.paths.split(",") if args.paths else None
+    result = scan.compare_rulesets(root, old_words, new_words, legacy_old=args.legacy_old, paths=paths)
+    payload = {"command": "scan-compare", **result}
+    lines = [f"对拍 {result['files']} 个文件、{result['lines']} 行"
+             + ("（旧侧用纯子串匹配）" if args.legacy_old else ""),
+             f"消除的命中 {len(result['eliminated'])} 处（逐条人工确认是误伤还是漏判，脚本只列不判）："]
+    lines += [f"  {r['path']}:{r['line']}" for r in result["eliminated"]]
+    lines.append(f"新增的命中 {len(result['introduced'])} 处（必须为空）：")
+    lines += [f"  {r['path']}:{r['line']}" for r in result["introduced"]]
+    lines.append("结论：" + ("通过" if result["ok"] else "不通过：新增命中非空"))
+    emit(payload, args.json, lines)
+    return 0 if result["ok"] else 1
+
+
+
 
 def cmd_scan(args: argparse.Namespace) -> int:
     root = _root(args, (".git",))
@@ -784,8 +809,12 @@ def _lesson_churn(root: Path, folder: Path, args: argparse.Namespace) -> int:
     line = lessons.verdict_line(verdict["current"])
     recorded = None
     if args.record and report.ok:
-        recorded = lessons.record_round(folder, verdict, args.note or "")
-    report.data.update({**verdict, "line": line, "recorded": recorded})
+        recorded = lessons.record_round(folder, verdict, args.note or "", added=args.added)
+        ledger = lessons.load_ledger(folder) or []
+    direction = lessons.direction_shift(ledger or [])
+    if direction["trigger"]:
+        report.extend([Diagnostic(rel, "LESSON_DIRECTION_SHIFT", direction["message"])])
+    report.data.update({**verdict, "line": line, "recorded": recorded, "direction": direction})
     if verdict.get("ledger"):
         lines = [f"审计轮次（台账 {rel}）："]
         for row in verdict["rounds"]:
@@ -809,6 +838,7 @@ def _lesson_churn(root: Path, folder: Path, args: argparse.Namespace) -> int:
     lines.extend(item.render() for item in report.diagnostics)
     if recorded is not None:
         lines.append(f"已登记第 {recorded['round']} 轮到 {rel}")
+    lines.append("转方向判定：" + direction["message"])
     lines.append("结论：" + ("必须停止存量审计" if verdict["stop"] else "未触发停止条件"))
     emit(report.to_dict(), args.json, lines)
     return 0 if report.ok else 1
@@ -893,11 +923,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--vocab", nargs="?", const="", help="列出画像受控词表（可指定维度）；写画像前从这里挑词")
     p.set_defaults(func=cmd_rules)
 
-    p = add("profile", "从 diff 反推任务画像：确定项进画像，建议项打印补丁（不写文件）")
+    p = add("profile", "从 diff 反推任务画像：确定项进画像，建议项打印补丁（不写文件）。不推 fix-bug 等意图层动作与 effects，那是分工不是漏报")
     p.add_argument("--diff", nargs="?", const="", default=None,
                    help="反推一次改动：不给值=未提交改动（含未跟踪文件）；给值则交给 git diff，如 HEAD~1、A..B")
     p.add_argument("--profile", help="已有画像 JSON 文件；- 表示从 stdin 读；缺省为空画像")
     p.set_defaults(func=cmd_profile)
+
+    p = add("scan-compare", "新旧敏感词规则集对拍：列出消除/新增的命中，新增非空即失败")
+    p.add_argument("--old", required=True, help="旧规则集（每行一个词）")
+    p.add_argument("--new", required=True, help="新规则集")
+    p.add_argument("--legacy-old", action="store_true", help="旧侧用纯子串匹配（复现标识符边界引入前的行为）")
+    p.add_argument("--paths", help="只扫这些文件（逗号分隔）；默认全仓跟踪 + 未跟踪文件")
+    p.set_defaults(func=cmd_scan_compare)
 
     p = add("scan", "扫描敏感信息与大文件")
     g = p.add_mutually_exclusive_group()
@@ -970,6 +1007,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--worktree", action="store_true", help="churn 把未提交的改动算作本轮")
     p.add_argument("--record", action="store_true", help="churn 把本轮（含 0 张）登记进 notes/lessons/audit-rounds.json")
     p.add_argument("--note", help="churn --record 时这一轮的说明")
+    p.add_argument("--added", type=int, help="churn --record 时本轮新增卡数；不写按未提交的新卡数算（本轮早些时候已提交的要自己补上）")
     p.add_argument("--title")
     p.add_argument("--kind", choices=materials.LESSON_KINDS)
     p.add_argument("--tags", help="逗号分隔")

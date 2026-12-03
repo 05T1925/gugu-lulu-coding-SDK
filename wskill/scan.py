@@ -330,3 +330,44 @@ def scan(lines: Iterable[AddedLine], denylist: list[str], exclude: Iterable[str]
         for kind, length in scan_line(item.text, denylist):
             diags.append(Diagnostic(item.where, kind, f"命中 {kind}（长度 {length}），原文不打印", line=item.line))
     return diags, count
+
+
+# ---------------------------------------------------------------- 词表 / 规则对拍
+
+def compare_rulesets(root: Path, old_words: list[str], new_words: list[str],
+                     legacy_old: bool = False, paths: Iterable[str] | None = None) -> dict:
+    """在指定文件范围（默认全仓跟踪 + 未跟踪文件）上逐行对比两套敏感词规则。
+
+    - ``eliminated``：旧规则命中、新规则不命中。可能是误伤被消除，也可能是漏判——脚本只列不判，逐条人工确认。
+    - ``introduced``：新规则命中、旧规则不命中。必须为空才算通过。
+    只输出 路径:行号，不打印原文（命中内容本身可能就是敏感词）。
+    ``legacy_old=True`` 时旧侧用第 22 轮之前的纯子串匹配，用于复现那次规则变更的对拍。
+    """
+    if paths is None:
+        names = run_git(root, ["ls-files"]).splitlines()
+        names += run_git(root, ["ls-files", "--others", "--exclude-standard"], check=False).splitlines()
+        paths = sorted(set(filter(None, names)))
+    eliminated: list[dict] = []
+    introduced: list[dict] = []
+    lines = 0
+    for rel in paths:
+        for item in file_lines(root, rel):
+            if IGNORE_MARK in item.text:
+                continue
+            lines += 1
+            lowered = item.text.lower()
+            old = any((w.lower() in lowered) if legacy_old else denylist_hit(item.text, w) for w in old_words)
+            new = any(denylist_hit(item.text, w) for w in new_words)
+            record = {"path": rel, "line": item.line}
+            if old and not new:
+                eliminated.append(record)
+            elif new and not old:
+                introduced.append(record)
+    return {"files": len(list(paths)), "lines": lines, "eliminated": eliminated, "introduced": introduced,
+            "ok": not introduced, "legacyOld": legacy_old,
+            "note": "eliminated 只列不判：逐条确认是误伤还是漏判；introduced 必须为空"}
+
+
+def read_word_list(path: Path) -> list[str]:
+    return [line.strip() for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.startswith("#")]
