@@ -90,6 +90,13 @@ wskill profile --profile task.json          # 不看 diff，只列「只差 oper
 - **词表兜底**：推出词表外的取值报 `PROFILE_VALUE_UNKNOWN` 并丢弃，不会混进画像。
 - **输出**：`profile`（已有画像 + 确定项）、`patch`（建议项，JSON 补丁）、`findings`（全部证据）、`nearMisses`（只差 operations 但 diff 没证据的动作，不进补丁）、`wouldSelectWithPatch`（接受补丁后会新选中哪些规则）。
 - **保守是特性**：纯文档、纯 JSON 改动推不出任何动作；同一张照片已有确定项时不再重复给建议；信号表自身（`excludeFiles`）不参与内容匹配——dogfood 时它里面的正则样例会被误认成模型/评测改动。
+
+**已知局限（设计分工，不是漏报，别再当 bug 提）**：
+
+- **推断不出「为什么改」**：`fix-bug`、`refactor`、`add-feature`、`design`、`review`、`troubleshoot` 是意图层动作，diff 里只有「改了什么」没有「为什么」。第二十一轮第三个独立场景里，人工会给那次修复写 `fix-bug`，反推器不推——这是分工，不是缺陷。
+- **不推 `effects`**：用户可见、花钱、动生产数据取决于业务语义，不由代码形状决定。
+- **只认通用模式**：某个项目特有的目录或写法不往里加；确属通用写法才在信号表里补，并带正反例。
+- **建议项需要人看一眼**：建议级信号故意宽松（如 DAO 路径、重试参数名），接受前对照证据判断。
 - 测试：`tests/test_profile_infer.py` 跑每条信号的正反例、DAO 无 DDL 不推 schema-migration、落库附近加日志不算存储格式变更、两轮真实改动的反推回归。仓内 `tests/profile_cases/*.diff` 是与真实改动同形状的合成夹具；真实 diff 含业务代码只存本机，设 `WSKILL_PROFILE_REAL_DIFFS=<目录>` 后同一组断言会跑在真实 diff 上。
 
 库函数：`signals.SignalTable`、`infer.parse_diff` / `load_diff` / `analyze` / `merge` / `check_values`。
