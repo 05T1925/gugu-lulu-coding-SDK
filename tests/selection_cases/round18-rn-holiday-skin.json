@@ -1,0 +1,31 @@
+{
+  "task": "第十八轮真实任务：RN 双旦快捷入口皮肤的资源失败、未知 actionId、跨圣诞/元旦与无活动恢复验证，顺带修了图标加载失败时半套皮肤（前端 / RN / TypeScript / 验证为主）",
+  "why": "第二个不同类型的真实任务，验证选择器换了任务类型后是否仍然选得准。改选择逻辑或规则 when 时和第十七轮样例一起跑。",
+  "cases": [
+    {
+      "name": "开工画像",
+      "profile": {"operations": ["verify", "code-change", "render-dynamic-content"], "languages": ["typescript"], "surfaces": ["mobile"],
+                  "effects": ["user-facing"], "platforms": ["android", "ios"], "phase": "understand"},
+      "mustSelect": {
+        "evidence-before-done": "一端验证不能说需求完成；全量 Jest 30 个 suite 在基线上同样失败，只比本次改动",
+        "protect-others-work": "共享分支，只暂存本任务文件",
+        "redlines": "always",
+        "no-secrets-in-git": "提交前扫描",
+        "ui-logic-layering": "失败状态放 controller，UI 只绑定事件；时间窗边界要有实际验证",
+        "one-owner-layers": "能力只有一个 owner 层（本轮前因 surfaces: [ui, client] 加 effects: [none] 永远选不中）",
+        "client-release-safety": "未知 actionId 要有兜底；模拟器通过不等于真机通过",
+        "fix-at-root": "在 controller 统一处理，普通图标与运势图标两条路径都改",
+        "minimal-necessary-change": "复用图片组件已有的 onError 与 binding 动作"
+      },
+      "mustNotSelect": {
+        "human-in-the-loop": "本轮前凡是 user-facing 的代码改动都会选中它",
+        "unknown-outcome-reconcile": "没有外部写调用",
+        "sandbox-control-plane": "与前端无关",
+        "action-compiler-boundary": "与前端无关",
+        "query-performance-budget": "与前端无关"
+      },
+      "nearMissesExclude": ["unknown-outcome-reconcile", "batch-external-writes"],
+      "knownNoise": ["editor-state-integrity", "request-and-uncertain-state"]
+    }
+  ]
+}

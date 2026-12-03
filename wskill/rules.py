@@ -103,8 +103,10 @@ def near_misses(rules: list[Material], profile: dict[str, Any], chosen: set[str]
         if rule.key in chosen or not isinstance(when, dict) or "operations" not in when:
             continue
         rest = {k: v for k, v in when.items() if k != "operations"}
-        if not rest or _match(rest, profile) != "matched":
-            continue  # 只有 operations 一维的规则对谁都「只差一点」，列出来没有信息量
+        # 只有 operations 一维、或另外只有 effects 的规则，对几乎所有任务都「只差一点」（user-facing、data 太常见），
+        # 列出来没有信息量：第十八轮前端任务里它们占满了这一节。要求至少一个落点维度（层、语言、端）也命中。
+        if not set(rest) - {"effects"} or _match(rest, profile) != "matched":
+            continue
         if _match({"operations": when["operations"]}, profile) == "matched":
             continue
         for value in when["operations"]:

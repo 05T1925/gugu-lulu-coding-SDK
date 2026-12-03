@@ -46,6 +46,11 @@ class SelectionRegressionTest(unittest.TestCase):
                     self.assertEqual(missing, [], f"该选中却没选中：{missing}")
                     extra = sorted(set(case.get("mustNotSelect", {})) & got)
                     self.assertEqual(extra, [], f"复盘判定无关却被选中：{extra}")
+                    if case.get("nearMissesExclude"):
+                        normalized, _, _ = self.vocab.normalize(case["profile"])
+                        near = {rule for ids in rules.near_misses(self.rules, normalized, got).values() for rule in ids}
+                        noisy = sorted(set(case["nearMissesExclude"]) & near)
+                        self.assertEqual(noisy, [], f"「只差 operations」里不该出现：{noisy}")
                     known = {r.key for r in self.rules}
                     stale = sorted((set(case.get("mustSelect", {})) | set(case.get("mustNotSelect", {}))) - known)
                     self.assertEqual(stale, [], f"样例里引用的规则已不存在：{stale}")

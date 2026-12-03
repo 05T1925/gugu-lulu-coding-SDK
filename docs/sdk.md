@@ -63,7 +63,7 @@ echo '{"operations":["code-change","call-external"],"languages":["java"],"surfac
 - Rule 的 `when` 只能写正式值：写别名或拼错报 `RULE_WHEN_VALUE`（error），写 `any` / `none` 报 `RULE_WHEN_PLACEHOLDER`（error）。`any`、`none` 不是通配符，不限这一维就不写这个维度。
 - 输出 `required`（必须读：always、画像命中、被依赖）、`unresolved`（画像缺维度）、`missingDimensions`、`verification`（verify 阶段要逐项给证据）。
 - 默认只从已启用的包里选；没启用的包里也命中的规则默认按包列出（`outsideSelection`，「本次命中，但所在包未启用：N 条」），要用就启用该包，或这次加 `--ignore-include` 一起选。
-- `nearMisses`：其他维度都命中、只差 operations 的规则，按缺的动作分组（只列出至少还有一个其他维度的规则）。多半是画像只写了通用动作；这次真碰到了就把动作加进画像再跑一次。
+- `nearMisses`：其他维度都命中、只差 operations 的规则，按缺的动作分组（只列出至少有一个落点维度——层、语言或端——也命中的规则；只靠 effects 命中的不列，user-facing、data 太常见，列出来全是噪声）。多半是画像只写了通用动作；这次真碰到了就把动作加进画像再跑一次。
 - 回归线：`tests/selection_cases/*.json` 存真实任务的画像、必须选中和必须不选中的规则，`tests/test_selection_regression.py` 用本仓全部规则跑它们；改选择逻辑、词表或任何 Rule 的 `when` 时跑全部单测。
 
 库函数：`vocab.Vocabulary`（load / check_when / normalize / suggest）、`rules.select`、`rules.near_misses`。
