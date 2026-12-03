@@ -38,7 +38,7 @@ metadata:
 - 不在循环里查数据库（N+1）；大集合分页/分批。
 
 ## Verification
-- 编译 + Checkstyle + 定向单测通过，`git diff --check` 干净；记录命令和结果。
+- 编译 + Checkstyle + 定向单测通过，`git diff --check` 干净；记录命令和结果。仓库基线本身有大量 Checkstyle 违规时，只比改动文件或改动行上的违规数（见 Rule `evidence-before-done` 第 5 条）。
 - 依赖服务注册、配置中心的代码本地验不了，部署到自己的测试环境验证（见经验卡 L0006：单测全过不等于服务能跑）。
 
 ## Tool handoff
