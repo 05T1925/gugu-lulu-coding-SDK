@@ -102,12 +102,43 @@ def scan_line(text: str, denylist: list[str]) -> list[tuple[str, int]]:
         match = pattern.search(text)
         if match:
             hits.append((kind, len(match.group(match.lastindex or 0))))
-    lowered = text.lower()
     for word in denylist:
-        if word.lower() in lowered:
+        if denylist_hit(text, word):
             hits.append(("denylist", len(word)))
             break
     return hits
+
+
+IDENTIFIER_WORD_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
+IDENTIFIER_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")
+
+
+def denylist_hit(text: str, word: str) -> bool:
+    """标识符样式的敏感词（ASCII 字母开头的字母数字串）要求边界，否则长类名会被误伤：
+
+    - 前面紧贴字母/数字/下划线 → 它是某个长标识符的尾部片段（``ProfileClqTest`` 里的 ``qTest``），不算；
+    - 后面紧贴小写字母/数字/下划线 → 它是某个长单词的开头片段，不算；
+    - 后面是大写字母 → 驼峰里的新词，说明这个名字真被用了（``qTestClient``），算；
+    - 独立出现、在字符串或注释里，算。一行里多处出现时逐处判断，不能因为第一处是片段就放过整行。
+    非标识符样式的词（中文、带符号）保持原来的子串匹配。
+    """
+    lowered, target = text.lower(), word.lower()
+    if target not in lowered:
+        return False
+    if not IDENTIFIER_WORD_RE.match(word):
+        return True
+    start = 0
+    while True:
+        index = lowered.find(target, start)
+        if index < 0:
+            return False
+        before = text[index - 1] if index > 0 else ""
+        after_index = index + len(target)
+        after = text[after_index] if after_index < len(text) else ""
+        if before in IDENTIFIER_CHARS or (after and (after.islower() or after.isdigit() or after == "_")):
+            start = index + 1
+            continue
+        return True
 
 
 def _excluded(path: str, patterns: Iterable[str]) -> bool:

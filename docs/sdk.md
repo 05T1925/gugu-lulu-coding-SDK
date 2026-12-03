@@ -100,7 +100,7 @@ wskill profile --profile task.json          # 不看 diff，只列「只差 oper
 wskill scan --staged | --worktree | --since REF | --all | --push  [--deny 词] [--exclude 通配] [--no-size]
 ```
 
-查四类：本机绝对路径（test/example 等占位名除外）、固定格式密钥、`.wskill/denylist.local.txt` 里的敏感词、超过 10MB 的文件。只报位置和类型，不打印原文；行尾加 `wskill-scan: ignore` 可豁免。
+查四类：本机绝对路径（test/example 等占位名除外）、固定格式密钥、`.wskill/denylist.local.txt` 里的敏感词、超过 10MB 的文件。只报位置和类型，不打印原文；行尾加 `wskill-scan: ignore` 可豁免。敏感词匹配对 **ASCII 标识符样式的词**要求边界：前面紧贴字母/数字/下划线（长标识符的尾部片段，如 `ProfileClqTest` 里的 `qTest`）、或后面紧贴小写字母/数字/下划线（长单词的开头片段）时不算命中；独立出现、在字符串或注释里、作为驼峰前缀（`qTestClient`）仍算。一行多处出现逐处判断。中文等非标识符词保持子串匹配。库函数：`scan.denylist_hit`。
 
 `--push` 给 pre-push hook 用：从 stdin 读 Git 交给 hook 的「本地引用 本地提交 远端引用 远端提交」，逐提交扫这次要推上去的提交（远端已有的不扫；新分支或远端提交本机没有时，扫所有远端分支都没有的提交；删除远端分支不扫）。
 
