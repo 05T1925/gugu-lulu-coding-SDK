@@ -139,6 +139,16 @@ class InferRulesTest(unittest.TestCase):
         self.assertEqual(result["certain"], [])
         self.assertEqual(result["suggestions"], {})
 
+    def test_snake_case_retry_budget_suggests_compensate(self):
+        # 第三个独立场景（评测仓一次真实的 429 重试窗口修复）发现：retry-word 原来只认驼峰命名
+        text = ("diff --git a/tools/lab/provider_throttle.py b/tools/lab/provider_throttle.py\n"
+                "--- a/tools/lab/provider_throttle.py\n+++ b/tools/lab/provider_throttle.py\n"
+                "@@ -1,3 +1,4 @@\n+        allowed = record['count'] < policy['max_retries']\n"
+                "         deadline = row.get('retry_deadline_ms')\n")
+        result = self.analyze(text)
+        self.assertIn("compensate", result["suggestions"])
+        self.assertNotIn("compensate", result["certain"])
+
     def test_deleted_file_only_does_not_crash(self):
         text = ("diff --git a/src/main/java/app/Old.java b/src/main/java/app/Old.java\n"
                 "deleted file mode 100644\n--- a/src/main/java/app/Old.java\n+++ /dev/null\n"
