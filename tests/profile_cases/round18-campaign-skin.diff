@@ -1,0 +1,55 @@
+diff --git a/bundle/src/__tests__/CampaignSkin.test.tsx b/bundle/src/__tests__/CampaignSkin.test.tsx
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/bundle/src/__tests__/CampaignSkin.test.tsx
+@@ -0,0 +1,12 @@
++import React from 'react';
++import { act, fireEvent, render } from '@testing-library/react-native';
++import { AppState } from 'react-native';
++import QuickActions from '../components/QuickActions';
++
++const T0 = Date.UTC(2026, 11, 27, 16, 0, 0);
++
++it('falls back to the plain style when the campaign icon fails to load', () => {
++    const view = render(<QuickActions now={T0} />);
++    fireEvent(view.getByTestId('campaign-icon'), 'onError');
++    expect(view.getByTestId('campaign-icon')).toHaveStyle({ tintColor: '#000000' });
++});
+diff --git a/bundle/src/chat/controller/useQuickActionConfig.ts b/bundle/src/chat/controller/useQuickActionConfig.ts
+index 2222222..3333333 100644
+--- a/bundle/src/chat/controller/useQuickActionConfig.ts
++++ b/bundle/src/chat/controller/useQuickActionConfig.ts
+@@ -18,6 +18,20 @@ export const useQuickActionConfig = () => {
++    const [failedIconUrls, setFailedIconUrls] = useState<ReadonlySet<string>>(
++        () => new Set(),
++    );
++    const markCampaignIconFailed = useCallback(
++        (iconUrl: string) => {
++            setFailedIconUrls((current) => {
++                if (current.has(iconUrl)) {
++                    return current;
++                }
++                logger.warn(null, 'campaign.icon.load_failed', { iconUrl });
++                return new Set(current).add(iconUrl);
++            });
++        },
++        [campaign],
++    );
+     const actions = useMemo(() => {
+         const selected = selectCampaignStyle(campaign, Date.now());
+         const skin = selected?.iconUrl && failedIconUrls.has(selected.iconUrl) ? undefined : selected;
+diff --git a/bundle/src/chat/ui/QuickActions.view.tsx b/bundle/src/chat/ui/QuickActions.view.tsx
+index 4444444..5555555 100644
+--- a/bundle/src/chat/ui/QuickActions.view.tsx
++++ b/bundle/src/chat/ui/QuickActions.view.tsx
+@@ -30,4 +30,8 @@ const CampaignIcon = ({ actionId, iconUrl, originalColor }) => (
+         source={iconUrl ? { uri: iconUrl } : DEFAULT_ICONS[name]}
+         style={styles.icon}
++        onError={useCampaignIconError(
++            actionId,
++            originalColor,
++            onCampaignIconError,
++        )}
+     />
+ );

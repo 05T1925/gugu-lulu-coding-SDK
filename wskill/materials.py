@@ -631,6 +631,7 @@ class Library:
     materials: list[Material]
     diagnostics: list[Diagnostic]
     vocab: Any = None  # 画像受控词表（wskill.vocab.Vocabulary）
+    signals: Any = None  # diff → 画像的信号表（wskill.signals.SignalTable）
 
     def find(self, kind: str, package: str, key: str) -> Material | None:
         for item in self.materials:
@@ -677,6 +678,11 @@ def load_library(root: Path, include_lessons: bool = True) -> Library:
     for item in materials:
         if item.kind == "rule" and isinstance(item.meta.get("when"), dict):
             vocab.check_when(item.meta["when"], item.path, diags)
+    from wskill.signals import SignalTable
+
+    signals, signal_diags = SignalTable.load(root)
+    diags.extend(signal_diags)
+    diags.extend(signals.check_operations(vocab))
     seen: dict[tuple[str, str], str] = {}
     for item in materials:
         if item.kind not in ("skill", "rule", "lesson"):
@@ -687,7 +693,7 @@ def load_library(root: Path, include_lessons: bool = True) -> Library:
             diags.append(Diagnostic(item.path, code, f"{item.kind} {item.key} 和 {seen[identity]} 重名，全局要唯一"))
         else:
             seen[identity] = item.path
-    return Library(root, tags, packages, materials, diags, vocab)
+    return Library(root, tags, packages, materials, diags, vocab, signals)
 
 
 def check_references(materials: list[Material], diags: list[Diagnostic]) -> None:

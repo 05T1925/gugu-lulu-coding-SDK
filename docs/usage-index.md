@@ -3,7 +3,7 @@
 我在做某件事，要读哪几条？按场景查，30 秒内找到。每行最多 4 项，只列真正用得上的。
 
 - **每次都读，表里不再重复**：Rule `redlines`、`evidence-before-done`（`wskill rules` 每次都会选中）。表里再出现 `evidence-before-done`，是指到具体哪一条。
-- **进实现后按实际改动再查一次**：修 bug 时改到了存储格式，就再看「改存储或序列化格式」那一行。第一次真实任务里「上线瞬间的存量会话」这个点，就是这样补上的。
+- **进实现后按实际改动再查一次**：修 bug 时改到了存储格式，就再看「改存储或序列化格式」那一行。第一次真实任务里「上线瞬间的存量会话」这个点，就是这样补上的。也可以直接 `wskill profile --diff` 让工具从改动反推该补哪些动作。
 - **表里找不到、或一件事跨了好几行**：写任务画像跑 `wskill rules --profile 画像.json`，可选的词用 `wskill rules --vocab` 查。
 - **去哪读**：Rule 在 `packages/<包>/rules/<id>.md`，Skill 在 `packages/<包>/skills/<id>/SKILL.md`，卡片在 `notes/lessons/`；`wskill search <id>` 直接给路径。按需包里的规则没启用，也可以直接读原文。
 - **「实测」列**：R17 / R18 表示这一行至少有一项在那次真实任务里确实用上了。R17 是一次 Java 服务修 bug，R18 是一次 RN 前端验证，两次的画像和判定都在 `tests/selection_cases/` 里。空着的行按规则的选择条件和 Skill 的触发说明给出，还没在真实任务里验证过。

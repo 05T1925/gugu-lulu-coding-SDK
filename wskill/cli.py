@@ -36,7 +36,7 @@ import sys
 from pathlib import Path
 from typing import Any, Sequence
 
-from wskill import (__version__, config, delivery, evidence, flow, gate, init, install, lessons, materials,
+from wskill import (__version__, config, delivery, evidence, flow, gate, infer, init, install, lessons, materials,
                     projection, records, rules, scan)
 from wskill.common import Diagnostic, Report, emit, find_root, package_root, relpath
 
@@ -364,14 +364,135 @@ def cmd_rules(args: argparse.Namespace) -> int:
         lines.append("verify 阶段要逐项给证据：" + "、".join(result["verification"]))
     for item in mapped:
         lines.append(f"画像 {item['dimension']} 的 {item['given']} 按别名换成了 {item['as'] or '空（无副作用）'}")
-    if near:
-        lines.append("只差 operations 的规则（这次真碰到了就把对应动作加进画像再跑一次）：")
-        for value, ids in list(near.items())[:8]:
-            what = (vocab.values("operations").get(value) or {}).get("when", "")
-            lines.append(f"  {value:<22} {'、'.join(ids)}  ← {what[:40]}")
-        if len(near) > 8:
-            lines.append(f"  ……另有 {len(near) - 8} 个动作，--json 看全部")
+    lines.extend(_near_lines(vocab, near))
     lines.extend(item.render() for item in report.diagnostics)
+    emit(payload, args.json, lines)
+    return 0 if report.ok else 1
+
+
+def _near_lines(vocab: Any, near: dict[str, list[str]]) -> list[str]:
+    """只差 operations 的规则：规则名 + 它需要的动作 + 该动作在词表里的解释（全文，不截断）。"""
+    if not near:
+        return []
+    lines = ["只差 operations 的规则（动作 + 词表解释；这次真碰到了就把动作加进画像，或用 wskill profile --diff 反推）："]
+    for value, ids in list(near.items())[:10]:
+        what = (vocab.values("operations").get(value) or {}).get("when", "（词表没有这个值）")
+        lines.append(f"  {value}：{what}")
+        lines.append(f"    加上后选中：{'、'.join(ids)}")
+    if len(near) > 10:
+        lines.append(f"  ……另有 {len(near) - 10} 个动作，--json 看全部")
+    return lines
+
+
+def _rule_library(repo: Path) -> materials.Library:
+    """画像反推用在别人的仓库里：规则与词表读本仓（wentao-skill），目标仓没有 packages/ 时也一样。"""
+    return materials.load_library(repo if (repo / "packages").is_dir() else package_root())
+
+
+def _selected_ids(library: materials.Library, profile: dict[str, Any]) -> set[str]:
+    everything = [m for m in library.materials if m.kind == "rule" and m.valid]
+    return {r["id"] for r in rules.select(everything, profile)["required"]}
+
+
+# ---------------------------------------------------------------- profile：从 diff 反推画像
+
+def cmd_profile(args: argparse.Namespace) -> int:
+    repo = _root(args, (".git", "packages", ".wskill"))
+    library = _rule_library(repo)
+    vocab, table = library.vocab, library.signals
+    if not table.loaded:
+        return _fail("profile", "SIGNAL_SPEC_MISSING", "没有画像信号表 spec/profile-signals.json", args.json)
+    if args.profile == "-":
+        given = _read_stdin_json(required=True)
+    elif args.profile:
+        given = json.loads(Path(args.profile).read_text(encoding="utf-8"))
+    else:
+        given = {}
+    base, mapped, unknown = vocab.normalize(given)
+    report = Report("profile")
+    for dim, values in unknown.items():
+        for value in values:
+            report.extend([Diagnostic("profile", "PROFILE_VALUE_UNKNOWN", f"画像 {dim} 的 {value} 不在词表里")])
+    if not report.ok:
+        emit({**report.to_dict(), "profile": base}, args.json, [d.render() for d in report.diagnostics])
+        return 1
+
+    findings: list[infer.Finding] = []
+    files: list[dict[str, Any]] = []
+    certain: list[str] = []
+    languages: list[str] = []
+    suggestions: dict[str, list[infer.Finding]] = {}
+    if args.diff is not None:
+        try:
+            text = infer.load_diff(repo, args.diff or None)
+        except RuntimeError as error:
+            return _fail("profile", "GIT_FAILED", str(error), args.json, 2)
+        result = infer.analyze(table, infer.parse_diff(text))
+        files = result["files"]
+        findings = result["findings"]
+        report.extend(infer.check_values(vocab, result["certain"], result["languages"]))
+        certain = [op for op in result["certain"] if not vocab.loaded or op in vocab.values("operations")]
+        languages = [l for l in result["languages"] if not vocab.loaded or l in vocab.values("languages")]
+        suggestions = result["suggestions"]
+    profile = infer.merge(base, certain, languages)
+    everything = [m for m in library.materials if m.kind == "rule" and m.valid]
+    chosen = _selected_ids(library, profile)
+    near = rules.near_misses(everything, profile, chosen)
+
+    # 建议补丁：只放「建议」级信号推出的动作；diff 没有证据、只是差一点就命中的动作单列，不进补丁
+    patch: dict[str, list[str]] = {}
+    suggestion_rows: list[dict[str, Any]] = []
+    existing = set(profile.get("operations") or [])
+    for op, items in sorted(suggestions.items()):
+        if op in existing or (vocab.loaded and op not in vocab.values("operations")):
+            continue
+        patch.setdefault("operations", []).append(op)
+        suggestion_rows.append({"operation": op,
+                                "when": (vocab.values("operations").get(op) or {}).get("when", ""),
+                                "evidence": [f.to_dict() for f in items[:3]],
+                                "unlocks": near.get(op, [])})
+    with_patch = infer.merge(profile, patch.get("operations", []), [])
+    would_select = sorted(_selected_ids(library, with_patch) - chosen)
+    payload = {**report.to_dict(), "base": base, "profile": profile, "patch": patch,
+               "files": files, "certain": certain, "languages": languages,
+               "findings": [f.to_dict() for f in findings],
+               "suggestions": suggestion_rows, "nearMisses": near,
+               "wouldSelectWithPatch": would_select,
+               "note": "不写画像文件：确定项已在 profile 里，建议项在 patch 里，确认后自己加"}
+    lines: list[str] = []
+    if args.diff is not None:
+        lines.append(f"改动文件 {len(files)} 个：" + "、".join(f["path"] for f in files[:8])
+                     + (f" ……共 {len(files)}" if len(files) > 8 else ""))
+    if certain or languages:
+        lines.append(f"确定项（已并入画像，不改你的文件）：operations += {'、'.join(certain) or '无'}；"
+                     f"languages += {'、'.join(languages) or '无'}")
+        for f in findings:
+            if f.confidence == "certain" and f.operations:
+                lines.append(f"  {'、'.join(f.operations)} ← {f.path}:{f.line}（{f.signal}）：{f.detail}")
+    else:
+        lines.append("确定项：无（没有足够证据；少推比推错好）")
+    lines.append("建议画像补丁（建议级信号，确认后自己加进画像；本命令不写文件）：")
+    lines.append(json.dumps(patch, ensure_ascii=False, indent=2) if patch else "  （空）")
+    for row in suggestion_rows:
+        lines.append(f"  {row['operation']}：{row['when']}")
+        for ev in row["evidence"]:
+            where = f"{ev['path']}:{ev['line']}" if ev["line"] else ev["path"]
+            lines.append(f"    证据 {where}（{ev['signal']}）{ev['detail']}")
+        if row["unlocks"]:
+            lines.append(f"    加上后选中：{'、'.join(row['unlocks'])}")
+    if would_select:
+        lines.append("接受补丁后会新选中：" + "、".join(would_select))
+    if near:
+        only_rules = {op: ids for op, ids in near.items() if op not in patch.get("operations", [])}
+        if only_rules:
+            lines.append("只差 operations、但 diff 里没有证据的动作（不进补丁，自己判断）：")
+            for op, ids in list(only_rules.items())[:8]:
+                what = (vocab.values("operations").get(op) or {}).get("when", "")
+                lines.append(f"  {op}：{what}")
+                lines.append(f"    加上后选中：{'、'.join(ids)}")
+    lines.append("合并后的画像（确定项已并入）：")
+    lines.append(json.dumps(profile, ensure_ascii=False, indent=2))
+    lines.extend(d.render() for d in report.diagnostics)
     emit(payload, args.json, lines)
     return 0 if report.ok else 1
 
@@ -771,6 +892,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--ignore-include", action="store_true", help="也从未选中的 Rule 里选")
     p.add_argument("--vocab", nargs="?", const="", help="列出画像受控词表（可指定维度）；写画像前从这里挑词")
     p.set_defaults(func=cmd_rules)
+
+    p = add("profile", "从 diff 反推任务画像：确定项进画像，建议项打印补丁（不写文件）")
+    p.add_argument("--diff", nargs="?", const="", default=None,
+                   help="反推一次改动：不给值=未提交改动（含未跟踪文件）；给值则交给 git diff，如 HEAD~1、A..B")
+    p.add_argument("--profile", help="已有画像 JSON 文件；- 表示从 stdin 读；缺省为空画像")
+    p.set_defaults(func=cmd_profile)
 
     p = add("scan", "扫描敏感信息与大文件")
     g = p.add_mutually_exclusive_group()

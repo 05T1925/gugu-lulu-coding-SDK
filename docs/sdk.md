@@ -23,6 +23,7 @@
 | `evidence` | plan / execute / resume、计划指纹、六态证据、脱敏 |
 | `delivery` / `flow` | 交付记录；阶段状态机与决策账本 |
 | `records` | 交付、决策、门禁记录写在哪（别人的仓库里默认写到仓库外） |
+| `infer` / `signals` | 从 diff 反推任务画像；画像信号表 |
 | `lessons` | 经验卡片 |
 | `init` / `install` | 给项目铺骨架；把投影软链到各宿主 |
 
@@ -63,10 +64,35 @@ echo '{"operations":["code-change","call-external"],"languages":["java"],"surfac
 - Rule 的 `when` 只能写正式值：写别名或拼错报 `RULE_WHEN_VALUE`（error），写 `any` / `none` 报 `RULE_WHEN_PLACEHOLDER`（error）。`any`、`none` 不是通配符，不限这一维就不写这个维度。
 - 输出 `required`（必须读：always、画像命中、被依赖）、`unresolved`（画像缺维度）、`missingDimensions`、`verification`（verify 阶段要逐项给证据）。
 - 默认只从已启用的包里选；没启用的包里也命中的规则默认按包列出（`outsideSelection`，「本次命中，但所在包未启用：N 条」），要用就启用该包，或这次加 `--ignore-include` 一起选。
-- `nearMisses`：其他维度都命中、只差 operations 的规则，按缺的动作分组（只列出至少有一个落点维度——层、语言或端——也命中的规则；只靠 effects 命中的不列，user-facing、data 太常见，列出来全是噪声）。多半是画像只写了通用动作；这次真碰到了就把动作加进画像再跑一次。
+- `nearMisses`：其他维度都命中、只差 operations 的规则，按缺的动作分组（只列出至少有一个落点维度——层、语言或端——也命中的规则；只靠 effects 命中的不列，user-facing、data 太常见，列出来全是噪声）。多半是画像只写了通用动作。输出按动作分组：动作 + 词表里的 `when` 解释全文 + 加上后会选中哪些规则。
+- 不想手写专项动作时用 `wskill profile --diff` 从改动反推（见下一节）。
 - 回归线：`tests/selection_cases/*.json` 存真实任务的画像、必须选中和必须不选中的规则，`tests/test_selection_regression.py` 用本仓全部规则跑它们；改选择逻辑、词表或任何 Rule 的 `when` 时跑全部单测。
 
 库函数：`vocab.Vocabulary`（load / check_when / normalize / suggest）、`rules.select`、`rules.near_misses`。
+
+## profile：从 diff 反推画像
+
+```bash
+wskill profile --diff                      # 未提交改动（含未跟踪文件）
+wskill profile --diff HEAD~1..HEAD          # 两个提交之间；范围原样交给 git diff
+wskill profile --diff 6f82d6f..ed94b74 --profile task.json   # 在已有画像上补
+wskill profile --profile task.json          # 不看 diff，只列「只差 operations」的建议
+```
+
+解决的是：画像只写了 `code-change` 这类通用动作，专项规则（`schema-migration`、`change-bridge`……）因此落选。**不做**「通用动作继承所有具体动作」——那等于把专项规则全部打开，选择器就退化了。
+
+信号表在 `spec/profile-signals.json`，和词表一样受控：`wskill check` 校验每条信号的 operations 必须是 `spec/profile.json` 的正式值（`SIGNAL_OPERATION_UNKNOWN`）、正则能编译、每条都带正反例（`SIGNAL_EXAMPLE_MISSING` / `SIGNAL_SPEC_INVALID`）。
+
+- **路径信号**：迁移脚本目录与 `V*__*.sql`、`schema.sql`、proto、OpenAPI、桥接目录与 `*BridgeModule*`、prompt 目录与 `*.prompt`、评测目录、配置文件、CI 配置、DAO/Mapper（只推 query-data，**动了 DAO 不等于改表结构**）、告警、客户端工程文件。
+- **内容信号**：DDL（`ALTER TABLE` 同时推 schema-migration 与 change-storage-format）、持久化实体的列注解、Mapper SQL、依赖声明、重试框架、HTTP 客户端构造、显式锁与乐观锁、消息监听与发送、定时任务、对外写接口路由、缓存与本地存储、HTML/Markdown 渲染、工具定义注册、环境变量读取，以及「赋值 → 变量放进对象 → 序列化落库」的持久化内容变更。
+- **两级置信**：`certain` 直接并进输出的画像；`suggest` 只列进「建议画像补丁」，附证据和词表解释，由人决定。**命令不写画像文件**，所以不需要交互式确认——打印出来就是给人看的。
+- **证据**：每个推断都带文件、行号、信号名和后续证据的位置（例如「变量被放进对象 @ 129；序列化后写进持久化字段 @ 135；DAO 写入 @ 142」）。
+- **词表兜底**：推出词表外的取值报 `PROFILE_VALUE_UNKNOWN` 并丢弃，不会混进画像。
+- **输出**：`profile`（已有画像 + 确定项）、`patch`（建议项，JSON 补丁）、`findings`（全部证据）、`nearMisses`（只差 operations 但 diff 没证据的动作，不进补丁）、`wouldSelectWithPatch`（接受补丁后会新选中哪些规则）。
+- **保守是特性**：纯文档、纯 JSON 改动推不出任何动作；同一张照片已有确定项时不再重复给建议；信号表自身（`excludeFiles`）不参与内容匹配——dogfood 时它里面的正则样例会被误认成模型/评测改动。
+- 测试：`tests/test_profile_infer.py` 跑每条信号的正反例、DAO 无 DDL 不推 schema-migration、落库附近加日志不算存储格式变更、两轮真实改动的反推回归。仓内 `tests/profile_cases/*.diff` 是与真实改动同形状的合成夹具；真实 diff 含业务代码只存本机，设 `WSKILL_PROFILE_REAL_DIFFS=<目录>` 后同一组断言会跑在真实 diff 上。
+
+库函数：`signals.SignalTable`、`infer.parse_diff` / `load_diff` / `analyze` / `merge` / `check_values`。
 
 ## scan
 

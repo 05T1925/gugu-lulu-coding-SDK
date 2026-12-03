@@ -57,7 +57,7 @@ wskill（Python）                        loom（Node，runtime/）
 | 类 | 命令 |
 |---|---|
 | 物料与安装 | `check`、`list`、`search`、`tags`、`apply`、`config`、`pref`、`scene`、`install` |
-| 开发纪律 | `rules`（按任务画像选规则）、`scan`（密钥/本机路径/敏感词/大文件）、`gate`（按改动选检查）、`init` |
+| 开发纪律 | `rules`（按任务画像选规则）、`profile`（从 diff 反推画像）、`scan`（密钥/本机路径/敏感词/大文件）、`gate`（按改动选检查）、`init` |
 | 留痕 | `delivery`、`flow`（阶段状态机）、`decide` / `decisions`（决策账本）、`lesson` |
 | 工具 | `fingerprint`、`redact` |
 
