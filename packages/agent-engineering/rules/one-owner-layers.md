@@ -5,7 +5,7 @@ description: 拆或审查前端/客户端分层时读：每个能力只有一个
 defaultVisibility: visible
 when:
   operations: [code-change, design]
-  surfaces: [ui, client]
+  surfaces: [frontend, mobile]
 phases: [design, implement, review]
 verification: [ui-no-store-import, owner-mapped, gate-enforced]
 metadata:

@@ -4,7 +4,7 @@ level: must
 description: 给服务加指标、看板、埋点时读：有效样本上限不是 SLO、无法分类只报 unclassified 不归 hit、命中率分母写清、两层调用不相加、p50 与 p95 都要看；做延迟/成功率/缓存命中率看板时适用。
 defaultVisibility: visible
 when:
-  operations: [measure, implement]
+  operations: [measure, code-change]
   surfaces: [http, llm]
   effects: [cpu]
 phases: [design, implement, verify]

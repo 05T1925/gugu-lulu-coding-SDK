@@ -198,7 +198,25 @@ class RuleSelectionTest(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertEqual(sorted(r["id"] for r in payload["required"]), ["always-rule", "base-rule", "http-rule"])
             self.assertEqual(payload["outsideSelection"], [])
-            self.assertEqual(payload["unknownProfileValues"], {"languages": ["go"]})
+            self.assertEqual(payload["unknownProfileValues"], {})
+
+    def test_cli_normalizes_aliases_and_rejects_unknown_values(self):
+        with TempRepo(git_init=False) as root:
+            fixture.build(root)
+            # 别名换成正式值后照常命中
+            code, payload = run_cli("rules", "--profile", "-", "--root", str(root),
+                                    stdin=json.dumps({"operations": ["call-external"], "languages": ["golang"],
+                                                      "effects": ["none"]}))
+            self.assertEqual(code, 0)
+            self.assertEqual(payload["profile"]["languages"], ["go"])
+            self.assertEqual(payload["profile"]["effects"], [])
+            self.assertEqual([m["given"] for m in payload["mapped"]], ["golang", "none"])
+            # 词表里没有的取值：报错退出，并给出近似的正式值
+            code, payload = run_cli("rules", "--profile", "-", "--root", str(root),
+                                    stdin=json.dumps({"operations": ["call-externl"]}))
+            self.assertEqual(code, 1)
+            self.assertEqual(payload["unknownProfileValues"], {"operations": ["call-externl"]})
+            self.assertIn("call-external", payload["diagnostics"][0]["message"])
 
     def test_cli_reports_matches_outside_selected_packages(self):
         with TempRepo(git_init=False) as root:

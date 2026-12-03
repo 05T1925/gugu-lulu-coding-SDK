@@ -37,15 +37,7 @@ metadata:
 ---
 ```
 
-画像维度建议用这几个（`wskill check` 只认这六个维度：operations、languages、surfaces、effects、platforms、phase）。取值按字面匹配，`any`、`none` 不是通配符：不限某一维就不写这个维度，写了 `[any]` 规则会永远选不中：
-
-| 维度 | 常见取值 |
-|---|---|
-| operations | code-change, commit, merge-request, call-external, change-contract, write-api, consume-message, produce-message, schema-migration, delete-data, write-config, add-dependency, change-prompt |
-| languages | java, python, typescript, javascript, go, kotlin, swift, sql, shell |
-| surfaces | http, rpc, database, cache, mq, frontend, mobile, llm, filesystem, config |
-| effects | money, user-data, permission, idempotency, irreversible |
-| platforms | android, ios, web, server |
+`when` 的维度只有六个（operations、languages、surfaces、effects、platforms、phase），取值只能用受控词表 `spec/profile.json` 里的正式值（`wskill rules --vocab` 查看；别名、拼错、`any`、`none` 都会被 `wskill check` 报错，因为这样的规则永远选不中）。不限某一维就不写这个维度。专项规则的 operations 写专项动作（如 change-agent-tool、call-external），不要只写 code-change：那样凡是改这一层的任务都会选中它。词表缺值时先在 `spec/profile.json` 里加（写清 when），再用。完整取值和含义只在词表里维护（`wskill rules --vocab`），这里不再另列一份——以前这里列的 merge-request、database、user-data 等值词表里没有，照抄会写出选不中的规则。
 
 ## 正文六节
 

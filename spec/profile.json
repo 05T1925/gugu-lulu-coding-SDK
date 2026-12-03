@@ -1,0 +1,207 @@
+{
+  "version": 1,
+  "about": "任务画像受控词表：wskill rules 的画像、Rule 头部 when 的取值都只能从这里挑。值按字面匹配，同一维度画像与规则有交集才算命中。别名只给写画像的人用（自动换成正式值并提示），Rule 里必须写正式值。不限某一维就不写这个维度；any、none 不是通配符。新增取值先看能不能用已有值，确实缺才加，并写清 when。",
+  "dimensions": {
+    "operations": {
+      "title": "这次任务要做的动作（通用动作 + 专项动作，可多选）",
+      "multi": true,
+      "values": {
+        "code-change": {"when": "写或改代码、脚本、配置，让行为发生变化。任何编码任务都带上它；它只表示「会动代码」，专项规则靠下面的专项动作选中"},
+        "add-feature": {"when": "从零新增一个功能、能力或页面（不是修缺陷）"},
+        "fix-bug": {"when": "修复已知缺陷或线上问题"},
+        "refactor": {"when": "重构：只改结构，不改外部行为"},
+        "design": {"when": "动手前做方案：技术方案、架构、协议设计、方案比选；产出是方案"},
+        "review": {"when": "审查代码或方案并给判断，不运行"},
+        "verify": {"when": "把改动跑起来确认对不对：测试、预览、联调、回归、验收"},
+        "measure": {"when": "要一个数：评测、性能采集、指标查询、基准"},
+        "commit": {"when": "提交、推送、建 MR、解决冲突"},
+        "troubleshoot": {"when": "有东西坏了要找原因：报错、崩溃、不生效、构建失败"},
+        "incident": {"when": "正在处置线上事故：止血、恢复、对外同步"},
+        "oncall": {"when": "值班、处理告警"},
+        "write-postmortem": {"when": "写复盘、事故报告、问题结论"},
+
+        "design-data-model": {"when": "设计或改数据模型：表、实体、文档结构、状态字段"},
+        "change-storage": {"when": "改数据存在哪、怎么缓存：新增或改缓存、Redis/KV、客户端本地存储的读写"},
+        "change-storage-format": {"when": "改已持久化数据的形状或内容：字段、序列化格式、写入前的清洗与裁剪；存量数据要能继续读"},
+        "schema-migration": {"when": "改表结构、数据迁移、回填、补唯一约束"},
+        "delete-data": {"when": "删除或清理数据、文件、资源"},
+        "query-data": {"when": "写或改数据查询：SQL、ORM 查询、列表/分页取数、后台扫描"},
+        "query-log": {"when": "查日志、埋点、监控数据"},
+        "export-data": {"when": "把数据导出给人或外部系统"},
+        "data-sync": {"when": "增量同步、数据搬运、游标续拉"},
+        "batch-operation": {"when": "批量修改、批量调用、批量删除"},
+        "concurrent-write": {"when": "多个入口或并发请求写同一个对象"},
+        "scheduled-job": {"when": "定时任务、批处理、后台作业"},
+
+        "change-contract": {"when": "改接口或协议契约：字段、枚举、错误码、schema、上下游约定"},
+        "write-api": {"when": "新增或改对外的写接口"},
+        "call-external": {"when": "调用外部服务、第三方或上游（含上游 Agent、中台服务）"},
+        "add-dependency": {"when": "引入新的库、SDK 或下游服务"},
+        "callback": {"when": "处理外部回调、通知"},
+        "consume-message": {"when": "消费消息队列"},
+        "produce-message": {"when": "发送消息"},
+        "compensate": {"when": "补偿、重试、对账"},
+        "change-request": {"when": "前端或客户端改请求的发起、重试、取消、并发与结果处理"},
+
+        "write-config": {"when": "写或改配置、开关、配置中心的配置项、环境变量"},
+        "gray-release": {"when": "灰度、放量、回滚、版本兼容"},
+        "add-alert": {"when": "新增或改告警"},
+
+        "change-navigation": {"when": "改页面跳转、路由、返回栈、深链"},
+        "change-bridge": {"when": "改 Native 与 JS/RN/H5 之间的桥接方法"},
+        "render-dynamic-content": {"when": "渲染服务端或运营下发的动态内容：富文本、HTML、远程图片与资源、动态化包"},
+
+        "change-prompt": {"when": "改提示词、上下文拼装、给模型看的历史"},
+        "change-model": {"when": "换模型、改模型参数或推理配置"},
+        "change-agent-tool": {"when": "给模型或 Agent 新增、修改可调用的工具、函数、Skill 的定义与入参，或接入执行环境（代码沙箱、Shell、文件）"},
+        "change-agent-action": {"when": "让模型或 Agent 的输出驱动业务状态变化或宣布完成：建任务、改配置、扣额度、推审、自动验收放行、人工审批门禁"},
+        "change-retrieval": {"when": "改检索、召回或 RAG：入库、切片、召回融合、空结果与鉴权失败的表达"},
+        "change-evaluation": {"when": "写或改评测：评分器、LLM 裁判、评测规则与评测集、训练 reward"}
+      },
+      "aliases": {
+        "implement": ["code-change"],
+        "coding": ["code-change"],
+        "bugfix": ["fix-bug"],
+        "bug-fix": ["fix-bug"],
+        "hotfix": ["fix-bug"],
+        "feature": ["add-feature"],
+        "new-feature": ["add-feature"],
+        "debug": ["troubleshoot"],
+        "investigate": ["troubleshoot"],
+        "test": ["verify"],
+        "testing": ["verify"],
+        "code-review": ["review"],
+        "migration": ["schema-migration"],
+        "cache": ["change-storage"],
+        "sql": ["query-data"],
+        "config": ["write-config"],
+        "routing": ["change-navigation"],
+        "prompt": ["change-prompt"],
+        "rag": ["change-retrieval"],
+        "eval": ["change-evaluation"],
+        "evaluation": ["change-evaluation"],
+        "tool": ["change-agent-tool"],
+        "postmortem": ["write-postmortem"]
+      }
+    },
+    "languages": {
+      "title": "要改的代码是什么语言（可多选）",
+      "multi": true,
+      "values": {
+        "java": {"when": "Java"},
+        "kotlin": {"when": "Kotlin"},
+        "python": {"when": "Python"},
+        "typescript": {"when": "TypeScript / TSX"},
+        "javascript": {"when": "JavaScript / JSX"},
+        "go": {"when": "Go"},
+        "rust": {"when": "Rust"},
+        "sql": {"when": "SQL 脚本、DDL"},
+        "shell": {"when": "Shell 脚本"},
+        "swift": {"when": "Swift"},
+        "objective-c": {"when": "Objective-C"},
+        "dart": {"when": "Dart"},
+        "cpp": {"when": "C / C++"}
+      },
+      "aliases": {
+        "ts": ["typescript"],
+        "tsx": ["typescript"],
+        "js": ["javascript"],
+        "jsx": ["javascript"],
+        "py": ["python"],
+        "golang": ["go"],
+        "bash": ["shell"],
+        "zsh": ["shell"],
+        "objc": ["objective-c"],
+        "c": ["cpp"],
+        "c++": ["cpp"]
+      }
+    },
+    "surfaces": {
+      "title": "改动落在哪一层（可多选）",
+      "multi": true,
+      "values": {
+        "server": {"when": "服务端代码：后端服务、接口实现、后台任务"},
+        "http": {"when": "HTTP 接口层：路由、请求/响应、网关"},
+        "rpc": {"when": "RPC 接口层：gRPC、Thrift 等 RPC 框架的服务定义与调用"},
+        "llm": {"when": "调用大模型或 Agent 的代码路径：提示词、上下文、工具、模型输出的处理与存储"},
+        "cli": {"when": "命令行工具、本地脚本、开发工具链"},
+        "frontend": {"when": "Web 前端页面、H5"},
+        "mobile": {"when": "移动端 App 内的代码：Native、React Native、Flutter"},
+        "data-pipeline": {"when": "离线数据、训练、评测流水线"}
+      },
+      "aliases": {
+        "backend": ["server"],
+        "api": ["http"],
+        "web": ["frontend"],
+        "h5": ["frontend"],
+        "app": ["mobile"],
+        "rn": ["mobile"],
+        "react-native": ["mobile"],
+        "native": ["mobile"],
+        "client": ["frontend", "mobile"],
+        "ui": ["frontend", "mobile"],
+        "agent": ["llm"],
+        "script": ["cli"],
+        "training": ["data-pipeline"]
+      }
+    },
+    "effects": {
+      "title": "这次改动会带来什么后果（可多选；没有副作用就写空列表 []）",
+      "multi": true,
+      "values": {
+        "user-facing": {"when": "改变用户能看到或经历的行为"},
+        "data": {"when": "写入、改写或删除持久化数据"},
+        "money": {"when": "花钱或动钱：模型调用费、扣费、支付、额度"},
+        "cpu": {"when": "大量消耗算力或资源：长批量、训练、压测"},
+        "permission": {"when": "改权限、授权、凭证"},
+        "long-running": {"when": "长时间运行的任务或进程"},
+        "production": {"when": "直接作用于生产环境：线上操作、线上配置、线上数据"}
+      },
+      "aliases": {
+        "none": [],
+        "read-only": [],
+        "readonly": [],
+        "cost": ["money"],
+        "billing": ["money"],
+        "online": ["production"]
+      }
+    },
+    "platforms": {
+      "title": "产物运行在哪个端（可多选）",
+      "multi": true,
+      "values": {
+        "server": {"when": "服务器"},
+        "android": {"when": "Android"},
+        "ios": {"when": "iOS"},
+        "harmonyos": {"when": "HarmonyOS"},
+        "web": {"when": "浏览器"},
+        "desktop": {"when": "桌面端"},
+        "cli": {"when": "开发者本机命令行"}
+      },
+      "aliases": {
+        "backend": ["server"],
+        "harmony": ["harmonyos"],
+        "h5": ["web"],
+        "macos": ["desktop"]
+      }
+    },
+    "phase": {
+      "title": "现在在哪个阶段（单选，只用于展示）",
+      "multi": false,
+      "values": {
+        "understand": {"when": "读需求、拆改动点"},
+        "design": {"when": "方案设计"},
+        "implement": {"when": "编码实现"},
+        "verify": {"when": "验证"},
+        "review": {"when": "审查"},
+        "release": {"when": "发布上线"},
+        "troubleshoot": {"when": "排障"}
+      },
+      "aliases": {
+        "plan": ["design"],
+        "coding": ["implement"],
+        "test": ["verify"]
+      }
+    }
+  }
+}

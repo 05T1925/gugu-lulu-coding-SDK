@@ -88,27 +88,25 @@ def select(rules: list[Material], profile: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def vocabulary(rules: list[Material]) -> dict[str, list[str]]:
-    """所有规则的 when 里实际用到的取值，按维度列出；画像要从这里挑词。"""
-    seen: dict[str, set[str]] = {}
-    for rule in rules:
+
+def near_misses(rules: list[Material], profile: dict[str, Any], chosen: set[str]) -> dict[str, list[str]]:
+    """只差 operations 就会选中的规则，按缺的 operations 取值分组。
+
+    其他维度都命中（不是缺维度），只有 operations 没交集：多半是画像只写了 code-change 这类通用动作，
+    没写这次真正碰到的专项动作（change-storage-format、call-external……）。让写画像的人自己判断要不要加。
+    """
+    if "operations" not in profile:
+        return {}
+    grouped: dict[str, list[str]] = {}
+    for rule in sorted(rules, key=lambda r: r.key):
         when = rule.meta.get("when")
-        if not isinstance(when, dict):
+        if rule.key in chosen or not isinstance(when, dict) or "operations" not in when:
             continue
-        for key, values in when.items():
-            listed = values if isinstance(values, list) else [values]
-            seen.setdefault(key, set()).update(str(value) for value in listed)
-    return {key: sorted(values) for key, values in sorted(seen.items())}
-
-
-def unknown_profile_values(profile: dict[str, Any], vocab: dict[str, list[str]]) -> dict[str, list[str]]:
-    """画像里没有任何规则用到的取值：多半是用词和规则不一致，会让该选中的规则静默落选。"""
-    unknown: dict[str, list[str]] = {}
-    for key, values in profile.items():
-        if key not in PROFILE_KEYS or key == "phase":
+        rest = {k: v for k, v in when.items() if k != "operations"}
+        if not rest or _match(rest, profile) != "matched":
+            continue  # 只有 operations 一维的规则对谁都「只差一点」，列出来没有信息量
+        if _match({"operations": when["operations"]}, profile) == "matched":
             continue
-        listed = [values] if isinstance(values, str) else list(values or [])
-        missing = [str(value) for value in listed if str(value) not in vocab.get(key, [])]
-        if missing:
-            unknown[key] = missing
-    return unknown
+        for value in when["operations"]:
+            grouped.setdefault(str(value), []).append(rule.key)
+    return dict(sorted(grouped.items(), key=lambda item: (-len(item[1]), item[0])))

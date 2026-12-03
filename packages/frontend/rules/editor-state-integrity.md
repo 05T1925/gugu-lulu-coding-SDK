@@ -5,7 +5,7 @@ description: 做带草稿、自动保存、发布、筛选分页或 AI 生成内
 defaultVisibility: visible
 when:
   operations: [code-change, change-contract, change-navigation]
-  surfaces: [frontend, client, mobile]
+  surfaces: [frontend, mobile]
 phases: [design, implement, review]
 verification: [contract-decision, enum-fallback, autosave-ordering, draft-published-split, authoritative-permission, filter-cache-key, generation-token, behavior-matrix]
 metadata:

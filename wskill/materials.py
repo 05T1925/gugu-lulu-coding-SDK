@@ -354,8 +354,7 @@ def check_rule_selection(meta: dict[str, Any], rel: str, diags: list[Diagnostic]
             listed = values if isinstance(values, list) else [values]
             for placeholder, level, why in (
                     ("any", "error", "画像里不会出现 any，这条规则永远选不中；不限这一维就把这个维度删掉"),
-                    ("none", "warning", "只有画像写了 none 才命中，多半是想写「不限」；不限就删掉这个维度，"
-                                        "确实只管无副作用的任务就保留并在正文说明")):
+                    ("none", "error", "画像里的 none 会被换成空列表，这一项永远不命中；不限就删掉这个维度")):
                 if placeholder in listed:
                     diags.append(Diagnostic(rel, "RULE_WHEN_PLACEHOLDER",
                                             f"when.{key} 写了 {placeholder}：`wskill rules` 按字面匹配，{why}",
@@ -631,6 +630,7 @@ class Library:
     packages: dict[str, Package]
     materials: list[Material]
     diagnostics: list[Diagnostic]
+    vocab: Any = None  # 画像受控词表（wskill.vocab.Vocabulary）
 
     def find(self, kind: str, package: str, key: str) -> Material | None:
         for item in self.materials:
@@ -670,6 +670,13 @@ def load_library(root: Path, include_lessons: bool = True) -> Library:
 
     check_references(materials, diags)
     check_rule_reachability(materials, diags)
+    from wskill.vocab import Vocabulary  # 局部导入，避免循环依赖
+
+    vocab, vocab_diags = Vocabulary.load(root)
+    diags.extend(vocab_diags)
+    for item in materials:
+        if item.kind == "rule" and isinstance(item.meta.get("when"), dict):
+            vocab.check_when(item.meta["when"], item.path, diags)
     seen: dict[tuple[str, str], str] = {}
     for item in materials:
         if item.kind not in ("skill", "rule", "lesson"):
@@ -680,7 +687,7 @@ def load_library(root: Path, include_lessons: bool = True) -> Library:
             diags.append(Diagnostic(item.path, code, f"{item.kind} {item.key} 和 {seen[identity]} 重名，全局要唯一"))
         else:
             seen[identity] = item.path
-    return Library(root, tags, packages, materials, diags)
+    return Library(root, tags, packages, materials, diags, vocab)
 
 
 def check_references(materials: list[Material], diags: list[Diagnostic]) -> None:

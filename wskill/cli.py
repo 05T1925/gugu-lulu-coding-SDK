@@ -314,41 +314,82 @@ def cmd_scene(args: argparse.Namespace) -> int:
 
 def cmd_rules(args: argparse.Namespace) -> int:
     library = _library(args)
+    vocab = library.vocab
+    if args.vocab is not None:
+        return _rules_vocab(vocab, args)
     if args.profile == "-":
-        profile = _read_stdin_json(required=True)
+        given = _read_stdin_json(required=True)
     elif args.profile:
-        profile = json.loads(Path(args.profile).read_text(encoding="utf-8"))
+        given = json.loads(Path(args.profile).read_text(encoding="utf-8"))
     else:
-        profile = {}
+        given = {}
+    profile, mapped, unknown_values = vocab.normalize(given)
     rows, _ = config.effective(library)
     pool = {(r["package"], r["key"]) for r in rows if r["include"] or args.ignore_include}
-    candidates = [m for m in library.materials if m.kind == "rule" and m.valid and (m.package, m.key) in pool]
+    everything = [m for m in library.materials if m.kind == "rule" and m.valid]
+    candidates = [m for m in everything if (m.package, m.key) in pool]
     result = rules.select(candidates, profile)
-    outside: list[dict[str, Any]] = []
-    if not args.ignore_include:
-        # 没选中的包里也有命中的规则时要说出来，否则使用者以为这次任务只需要读这几条
-        everything = [m for m in library.materials if m.kind == "rule" and m.valid]
-        chosen = {r["id"] for r in result["required"]}
-        outside = [{"id": r["id"], "level": r["level"], "path": r["path"]}
-                   for r in rules.select(everything, profile)["required"] if r["id"] not in chosen]
-    vocab = rules.vocabulary([m for m in library.materials if m.kind == "rule" and m.valid])
-    unknown_values = rules.unknown_profile_values(profile, vocab)
-    payload = {"ok": True, "command": "rules", "profile": profile, **result, "outsideSelection": outside,
-               "unknownProfileValues": unknown_values}
+    chosen = {r["id"] for r in result["required"]}
+    # 没启用的包里也有命中的规则时默认列出来，让人自己决定要不要装那个包
+    package_of = {m.key: m.package for m in everything}
+    outside = [] if args.ignore_include else [
+        {"id": r["id"], "level": r["level"], "path": r["path"], "package": package_of.get(r["id"], "")}
+        for r in rules.select(everything, profile)["required"] if r["id"] not in chosen]
+    near = rules.near_misses(everything, profile, chosen | {item["id"] for item in outside})
+    report = Report("rules")
+    for dim, values in unknown_values.items():
+        for value in values:
+            hint = vocab.suggest(dim, value)
+            report.extend([Diagnostic("profile", "PROFILE_VALUE_UNKNOWN",
+                                      f"画像 {dim} 的 {value} 不在词表里，不会命中任何规则"
+                                      + (f"；是不是 {'、'.join(hint)}" if hint else "")
+                                      + f"（wskill rules --vocab {dim} 看可选值）")])
+    payload = {**report.to_dict(), "profile": profile, "given": given, "mapped": mapped, **result,
+               "outsideSelection": outside, "nearMisses": near, "unknownProfileValues": unknown_values}
     lines = ["必须读（打开原文并遵守）："] + \
             [f"  [{r['level']}] {r['id']:<28} {r['path']}  ← {r['reason']}" for r in result["required"]]
+    if outside:
+        groups: dict[str, list[dict[str, Any]]] = {}
+        for item in outside:
+            groups.setdefault(item["package"], []).append(item)
+        lines.append(f"本次命中，但所在包未启用：{len(outside)} 条（要用就启用该包，或这次加 --ignore-include）：")
+        for package, items in groups.items():
+            lines.append(f"  包 {package}：" + "、".join(f"{i['id']}[{i['level']}]" for i in items))
+        lines.append('  启用：个人选择 ~/.wskill/personal.json 的 harness.packages 里加 {"<包>": {"include": true}}'
+                     "（wskill config set 整份替换个人层）")
     if result["unresolved"]:
         lines.append("待定（画像缺维度，补全后重跑；不确定时按需要读处理）：")
         lines += [f"  {u['id']:<28} {u['reason']}" for u in result["unresolved"]]
     if result["verification"]:
         lines.append("verify 阶段要逐项给证据：" + "、".join(result["verification"]))
-    for key, values in unknown_values.items():
-        lines.append(f"画像 {key} 里的 {values} 没有任何规则用到（可能是用词不一致）；规则用到的取值："
-                     + "、".join(vocab.get(key, [])))
-    if outside:
-        lines.append(f"另有 {len(outside)} 条命中的规则在没选中的包里（--ignore-include 一起列出，"
-                     "或在 wskill.config.json / 个人选择里加包）：" + "、".join(item["id"] for item in outside))
+    for item in mapped:
+        lines.append(f"画像 {item['dimension']} 的 {item['given']} 按别名换成了 {item['as'] or '空（无副作用）'}")
+    if near:
+        lines.append("只差 operations 的规则（这次真碰到了就把对应动作加进画像再跑一次）：")
+        for value, ids in list(near.items())[:8]:
+            what = (vocab.values("operations").get(value) or {}).get("when", "")
+            lines.append(f"  {value:<22} {'、'.join(ids)}  ← {what[:40]}")
+        if len(near) > 8:
+            lines.append(f"  ……另有 {len(near) - 8} 个动作，--json 看全部")
+    lines.extend(item.render() for item in report.diagnostics)
     emit(payload, args.json, lines)
+    return 0 if report.ok else 1
+
+
+def _rules_vocab(vocab: Any, args: argparse.Namespace) -> int:
+    if not vocab.loaded:
+        return _fail("rules", "PROFILE_VOCAB_MISSING", "没有画像词表 spec/profile.json", args.json)
+    dims = [args.vocab] if args.vocab else list(vocab.dims)
+    unknown = [d for d in dims if d not in vocab.dims]
+    if unknown:
+        return _fail("rules", "BAD_INPUT", f"没有维度 {unknown[0]}；可选：{'、'.join(vocab.dims)}", args.json, 2)
+    lines: list[str] = []
+    for dim in dims:
+        lines.append(f"{dim}：{vocab.dims[dim].get('title', '')}")
+        lines += [f"  {value:<22} {meta.get('when', '')}" for value, meta in vocab.values(dim).items()]
+        if vocab.aliases(dim):
+            lines.append("  别名：" + "；".join(f"{a}→{'/'.join(t) or '空'}" for a, t in vocab.aliases(dim).items()))
+    emit({"ok": True, "command": "rules --vocab", "dimensions": {d: vocab.dims[d] for d in dims}}, args.json, lines)
     return 0
 
 
@@ -728,6 +769,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = add("rules", "按任务画像选出必须读的 Rule")
     p.add_argument("--profile", help="画像 JSON 文件；- 表示从 stdin 读")
     p.add_argument("--ignore-include", action="store_true", help="也从未选中的 Rule 里选")
+    p.add_argument("--vocab", nargs="?", const="", help="列出画像受控词表（可指定维度）；写画像前从这里挑词")
     p.set_defaults(func=cmd_rules)
 
     p = add("scan", "扫描敏感信息与大文件")

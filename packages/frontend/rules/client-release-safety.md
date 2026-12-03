@@ -5,7 +5,7 @@ description: 写客户端（Android / iOS / 鸿蒙原生，以及 RN、动态化
 defaultVisibility: visible
 when:
   operations: [code-change, change-contract, gray-release]
-  surfaces: [client, mobile, frontend]
+  surfaces: [mobile, frontend]
 phases: [design, implement, review, release]
 verification: [kill-switch-owner, additive-contract, unknown-enum-fallback, release-calendar, real-device]
 metadata:

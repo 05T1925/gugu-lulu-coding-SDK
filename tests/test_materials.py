@@ -147,7 +147,25 @@ class LibraryTest(unittest.TestCase):
             got = {(d.path.split("/")[-1], d.code, d.level) for d in library.diagnostics
                    if d.code == "RULE_WHEN_PLACEHOLDER"}
             self.assertEqual(got, {("any.md", "RULE_WHEN_PLACEHOLDER", "error"),
-                                   ("none.md", "RULE_WHEN_PLACEHOLDER", "warning")})
+                                   ("none.md", "RULE_WHEN_PLACEHOLDER", "error")})
+
+    def test_when_values_must_be_in_profile_vocabulary(self):
+        # 规则 when 的取值只能用 spec/profile.json 里的正式值：别名、拼错都报错（否则永远选不中）
+        with TempRepo(git_init=False) as root:
+            fixture.build(root)
+            write(root, "packages/alpha/rules/alias.md", fixture.rule(
+                "alias-rule", "should", extra="when:\n  operations: [bugfix]\n  surfaces: [client]\n"))
+            write(root, "packages/alpha/rules/typo.md", fixture.rule(
+                "typo-rule", "should", extra="when:\n  operations: [chang-prompt]\n"))
+            library = materials.load_library(root)
+            got = sorted((d.path.split("/")[-1], d.message.split("：")[0]) for d in library.diagnostics
+                         if d.code == "RULE_WHEN_VALUE")
+            self.assertEqual(got, [("alias.md", "when.operations 写了别名 bugfix"),
+                                   ("alias.md", "when.surfaces 写了别名 client"),
+                                   ("typo.md", "when.operations 的 chang-prompt 不在画像词表 spec/profile.json 里")])
+            typo = next(d for d in library.diagnostics if d.code == "RULE_WHEN_VALUE" and "typo" in d.path)
+            self.assertIn("change-prompt", typo.message)
+            self.assertTrue(all(d.level == "error" for d in library.diagnostics if d.code == "RULE_WHEN_VALUE"))
 
     def test_lesson_body_checks(self):
         head = "---\nid: {id}\ntitle: t\ndate: \"2026-12-02\"\nkind: pattern\ntags: [x]\nsource: s\n---\n\n"

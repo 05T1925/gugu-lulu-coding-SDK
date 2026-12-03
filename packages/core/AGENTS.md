@@ -1,7 +1,7 @@
 # 核心工作流
 
 - 编码任务从 `dev-loop` 进入：先核实现场（仓库、分支、HEAD、真实入口），说清入口 / owner / 改动文件 / 调用方向 / 验证切片，再动手。
-- 动手前按任务画像选规则：`wskill rules --profile <画像.json>`，`required` 里的规则打开原文并遵守；有 `unresolved` 先补画像。
+- 动手前按任务画像选规则：先 `wskill rules --vocab` 挑词写画像（operations 除了通用动作，把这次真碰到的专项动作也写上），再 `wskill rules --profile <画像.json>`；`required` 里的规则打开原文并遵守；有 `unresolved` 先补画像；「所在包未启用」的命中和「只差 operations」的提示要看一眼再决定。
 - 完成以证据为准（规则 `evidence-before-done`）：跑过 `wskill gate` 或仓库规定的命令，没验的写明范围与原因；解读验证结果前先证明跑的是新进程、新产物、新配置。
 - 用户要的是分析、定位、复盘时默认只读（规则 `protect-others-work`），等明确的修改指令再动手。
 - 过程不拦人、底线不让步（规则 `fail-open-process`）：流程问题记 FINDING 继续；不覆盖别人的工作、不泄密、不越权写远端。
