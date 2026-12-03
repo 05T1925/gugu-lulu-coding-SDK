@@ -249,6 +249,15 @@
       "added": 0,
       "note": "真实任务：媒体围栏分支解耦建 MR !481；!480 跟进（扫描过、无评论、PRT 未排）；CI 兜底核查结论不做",
       "kind": "engineering"
+    },
+    {
+      "round": 26,
+      "date": "2026-12-03",
+      "removed": [],
+      "restored": [],
+      "added": 0,
+      "note": "新输入消化：读 workspace 三次 pull 的机制变更，两个候选卡在第五问（独立来源），0 新卡",
+      "kind": "evidence"
     }
   ]
 }
