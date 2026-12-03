@@ -6,7 +6,6 @@ defaultVisibility: visible
 when:
   operations: [code-change, design]
   surfaces: [ui, client]
-  effects: [none]
 phases: [design, implement, review]
 verification: [ui-no-store-import, owner-mapped, gate-enforced]
 metadata:

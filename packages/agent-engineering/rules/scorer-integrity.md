@@ -6,7 +6,6 @@ defaultVisibility: visible
 when:
   operations: [code-change, design]
   surfaces: [llm]
-  effects: [none]
 phases: [design, implement, verify]
 verification: [three-valued-verdict, judge-failure-separate, coverage-gate, scorer-regression-cases]
 metadata:

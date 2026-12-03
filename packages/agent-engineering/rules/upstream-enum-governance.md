@@ -6,7 +6,6 @@ defaultVisibility: visible
 when:
   operations: [code-change, design]
   surfaces: [server, llm]
-  effects: [none]
 phases: [design, implement, review]
 verification: [single-translation-point, enum-contract-test, unknown-fallback, capability-negotiation]
 metadata:

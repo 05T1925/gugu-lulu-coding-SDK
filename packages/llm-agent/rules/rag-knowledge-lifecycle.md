@@ -6,7 +6,6 @@ defaultVisibility: visible
 when:
   operations: [code-change, design-data-model]
   surfaces: [llm]
-  effects: [none]
 phases: [design, implement, review]
 verification: [leaf-only-embedding, versioned-atomic-switch, status-gated-retrieval, incremental-never-fallback-full]
 metadata:

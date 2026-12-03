@@ -6,7 +6,6 @@ defaultVisibility: visible
 when:
   operations: [code-change, design]
   surfaces: [server, llm]
-  effects: [none]
 phases: [design, implement, review]
 verification: [action-schema-validated, ordered-checks, draft-only-irreversible, layered-completion]
 metadata:

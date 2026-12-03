@@ -6,7 +6,6 @@ defaultVisibility: visible
 when:
   operations: [code-change, design]
   surfaces: [server, llm]
-  effects: [none]
 phases: [design, implement, review]
 verification: [mark-before-call, reconcile-on-unknown, digest-bound-idempotency, fenced-late-write]
 metadata:
