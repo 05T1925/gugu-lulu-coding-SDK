@@ -67,3 +67,4 @@ wskill lesson churn --record --note "..." --added N   # 收尾：把本轮写进
 除了「同比是否递减」，台账还做一项显式判定：**连续 3 轮新增 0 张且未做存量审计，下一轮必须转方向**（真实任务或工程化），不再安排证据搜集或存量整理。触发时 `wskill lesson churn` 报 `LESSON_DIRECTION_SHIFT` 并以 1 退出。
 
 每轮记录必须写 `added`（本轮新增卡数）；没记的轮次按未知处理，不算零新增。
+有工程或真实任务产出的轮次要写 `kind: engineering`（`--round-kind engineering`）：产出会打断停滞计数——只搜集证据或只写文档不算。

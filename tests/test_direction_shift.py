@@ -27,6 +27,13 @@ class DirectionShiftTest(unittest.TestCase):
     def test_missing_added_counts_as_unknown_not_zero(self):
         self.assertFalse(lessons.direction_shift([row(20, 0), row(21, 0), {"round": 22, "removed": []}])["trigger"])
 
+    def test_engineering_output_breaks_the_streak(self):
+        # 有工程 / 真实任务产出的轮次不是停滞（第 24 轮：解耦建 MR + 接 pre-commit，新增卡 0）
+        ledger = [row(21, 0), row(22, 0), {**row(23, 0), "kind": "engineering"}]
+        self.assertFalse(lessons.direction_shift(ledger)["trigger"])
+        ledger.append(row(24, 0))
+        self.assertFalse(lessons.direction_shift(ledger)["trigger"])
+
     def test_not_enough_rounds(self):
         self.assertFalse(lessons.direction_shift([row(21, 0), row(22, 0)])["trigger"])
 

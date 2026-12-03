@@ -277,8 +277,11 @@ def direction_shift(ledger: list[dict], streak: int = DIRECTION_ZERO_STREAK) -> 
     只数登记进台账的轮次；``added`` 缺失的轮次按未知处理，不算零新增（不拿缺数据凑结论）。
     """
     recent = ledger[-streak:]
+    # 停滞 = 没新增卡、也没做存量整理、也没有工程 / 真实任务产出（kind=engineering）。
+    # 只加文档或只搜集证据的轮次不算产出；kind 缺省按无产出处理，与引入该字段之前一致。
     trigger = len(recent) == streak and all(
-        not item["removed"] and item.get("added") == 0 for item in recent)
+        not item["removed"] and item.get("added") == 0 and item.get("kind") != "engineering"
+        for item in recent)
     return {"trigger": trigger, "streak": streak,
             "rounds": [{"round": item["round"], "added": item.get("added"), "removed": len(item["removed"])}
                        for item in recent],
@@ -286,7 +289,8 @@ def direction_shift(ledger: list[dict], streak: int = DIRECTION_ZERO_STREAK) -> 
                         "不要再安排证据搜集或存量整理" % streak) if trigger else "未触发转方向"}
 
 
-def record_round(folder: Path, verdict: dict, note: str = "", added: int | None = None) -> dict:
+def record_round(folder: Path, verdict: dict, note: str = "", added: int | None = None,
+                 kind: str | None = None) -> dict:
     """把本轮（未登记的删卡与拆回）写进台账，0 张也写。返回写入的那一条。"""
     path = folder / LEDGER_NAME
     data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"version": 1, "rounds": []}
@@ -296,6 +300,8 @@ def record_round(folder: Path, verdict: dict, note: str = "", added: int | None 
              "added": (current.get("added", 0) if added is None else added)}
     if note:
         entry["note"] = note
+    if kind:
+        entry["kind"] = kind
     data.setdefault("rounds", []).append(entry)
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return entry
