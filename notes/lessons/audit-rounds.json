@@ -258,6 +258,15 @@
       "added": 0,
       "note": "新输入消化：读 workspace 三次 pull 的机制变更，两个候选卡在第五问（独立来源），0 新卡",
       "kind": "evidence"
+    },
+    {
+      "round": 27,
+      "date": "2026-12-07",
+      "removed": [],
+      "restored": [],
+      "added": 1,
+      "note": "口径修正（事实层/意图层）；L0148 转正、bounded-execution 补边界；交付说明已写（本地）",
+      "kind": "engineering"
     }
   ]
 }
