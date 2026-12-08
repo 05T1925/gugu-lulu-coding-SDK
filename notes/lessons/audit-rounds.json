@@ -267,6 +267,15 @@
       "added": 1,
       "note": "口径修正（事实层/意图层）；L0148 转正、bounded-execution 补边界；交付说明已写（本地）",
       "kind": "engineering"
+    },
+    {
+      "round": 28,
+      "date": "2026-12-08",
+      "removed": [],
+      "restored": [],
+      "added": 0,
+      "note": "定向缺口搜集：L0127 保持待验证；反例检查未见反例；远程资源回退正式放弃；新增 0 卡",
+      "kind": "evidence"
     }
   ]
 }
