@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import unittest
 
+from tests.helpers import write
+
 from wskill import lessons
 
 
@@ -33,6 +35,17 @@ class DirectionShiftTest(unittest.TestCase):
         self.assertFalse(lessons.direction_shift(ledger)["trigger"])
         ledger.append(row(24, 0))
         self.assertFalse(lessons.direction_shift(ledger)["trigger"])
+
+    def test_engineering_kind_needs_evidence(self):
+        from tests.helpers import TempRepo, run_cli
+        with TempRepo() as root:
+            write(root, "notes/lessons/L0001-a.md", "---\nid: L0001\n---\n")
+            code, payload = run_cli("lesson", "churn", "--record", "--round-kind", "engineering", "--root", str(root))
+            self.assertIsNone(payload["recorded"].get("kind"), "没凭据不能自称 engineering")
+            self.assertEqual([d["code"] for d in payload["diagnostics"]], ["LEDGER_KIND_UNPROVEN"])
+            code, payload = run_cli("lesson", "churn", "--record", "--round-kind", "engineering",
+                                    "--round-evidence", "MR !481", "--root", str(root))
+            self.assertEqual(payload["recorded"]["kind"], "engineering")
 
     def test_not_enough_rounds(self):
         self.assertFalse(lessons.direction_shift([row(21, 0), row(22, 0)])["trigger"])

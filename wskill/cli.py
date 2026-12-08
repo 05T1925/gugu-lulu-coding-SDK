@@ -809,7 +809,10 @@ def _lesson_churn(root: Path, folder: Path, args: argparse.Namespace) -> int:
     line = lessons.verdict_line(verdict["current"])
     recorded = None
     if args.record and report.ok:
-        recorded = lessons.record_round(folder, verdict, args.note or "", added=args.added, kind=args.round_kind)
+        recorded, kind_warning = lessons.record_round(folder, verdict, args.note or "", added=args.added,
+                                                    kind=args.round_kind, evidence=args.round_evidence or "")
+        if kind_warning:
+            report.extend([Diagnostic(rel, "LEDGER_KIND_UNPROVEN", kind_warning, level="warning")])
         ledger = lessons.load_ledger(folder) or []
     direction = lessons.direction_shift(ledger or [])
     if direction["trigger"]:
@@ -1009,6 +1012,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--record", action="store_true", help="churn 把本轮（含 0 张）登记进 notes/lessons/audit-rounds.json")
     p.add_argument("--note", help="churn --record 时这一轮的说明")
     p.add_argument("--added", type=int, help="churn --record 时本轮新增卡数；不写按未提交的新卡数算（本轮早些时候已提交的要自己补上）")
+    p.add_argument("--round-evidence", help="kind=engineering 的凭据：MR 号或 commit（没有凭据按未知处理）")
     p.add_argument("--round-kind", dest="round_kind", choices=("evidence", "audit", "engineering", "docs"),
                    help="本轮性质：engineering 表示有工程 / 真实任务产出，会打断「零产出转方向」的连续计数")
     p.add_argument("--title")

@@ -290,7 +290,11 @@ def direction_shift(ledger: list[dict], streak: int = DIRECTION_ZERO_STREAK) -> 
 
 
 def record_round(folder: Path, verdict: dict, note: str = "", added: int | None = None,
-                 kind: str | None = None) -> dict:
+                 kind: str | None = None, evidence: str = "") -> tuple[dict, str]:
+    """登记一轮。``kind=engineering`` 必须附 MR 号或 commit 凭据；没有凭据就按未知处理并返回一句提示。"""
+    warning = ""
+    if kind == "engineering" and not re.search(r"(!\d+\b|\b[0-9a-f]{7,40}\b)", evidence):
+        kind, warning = None, "kind=engineering 需要 MR 号或 commit 凭据（--round-evidence），本轮按未知处理"
     """把本轮（未登记的删卡与拆回）写进台账，0 张也写。返回写入的那一条。"""
     path = folder / LEDGER_NAME
     data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"version": 1, "rounds": []}
@@ -304,4 +308,4 @@ def record_round(folder: Path, verdict: dict, note: str = "", added: int | None 
         entry["kind"] = kind
     data.setdefault("rounds", []).append(entry)
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    return entry
+    return entry, warning
