@@ -7,7 +7,7 @@
       "card": "L0038",
       "claim": "规则不会因为 when 写了词表外的值、any/none 占位值，或没有 when / always / requires 而永远选不中",
       "layer": "fact",
-      "resume": true,
+      "resume": false,
       "evidence": [
         {
           "source_layer": "fact",
@@ -33,14 +33,15 @@
           "revision": "41dba6d",
           "note": "与 check_when 同一次提交的单测，算同一处"
         }
-      ]
+      ],
+      "note": "仅内部方法参考／等待本人新的真实实践；不作为「选择结果正确」的个人成果，外部检索不能补齐个人成果。"
     },
     {
       "id": "L0038-B",
       "card": "L0038",
       "claim": "两个真实任务的画像固化为回归样例：21 条必须选中、16 条必须不选中，实测通过",
       "layer": "fact",
-      "resume": true,
+      "resume": false,
       "evidence": [
         {
           "source_layer": "fact",
@@ -74,7 +75,8 @@
           "revision": "6015c78+本轮未提交改动",
           "note": "一次真实运行，独立于代码里的断言"
         }
-      ]
+      ],
+      "note": "仅内部方法参考／等待本人新的真实实践；不作为「选择结果正确」的个人成果，外部检索不能补齐个人成果。"
     },
     {
       "id": "L0146-A",
