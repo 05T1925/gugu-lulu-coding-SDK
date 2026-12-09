@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "证据声明台账：每条结论靠什么成立、属于哪一层、归谁、是否独立。locator 只写到模块相对路径，内部仓与内部提交不写组织名、项目代号与他人姓名。",
+  "note": "证据声明台账：每条结论靠什么成立、属于哪一层、归谁、是否独立。locator 只写到模块相对路径，内部仓与内部提交不写组织名、项目代号与他人姓名。证据不足的结论不登记在这里（校验会直接报错），只写在 docs/for-resume.md 的「还缺什么」里。",
   "claims": [
     {
       "id": "L0038-A",
@@ -71,7 +71,7 @@
           "ownership": "mine",
           "independence": "independent",
           "locator": "运行记录：python3 -m unittest tests.test_selection_regression（3.9 与 3.13 均通过）",
-          "revision": "6fa9aa9+本轮未提交改动",
+          "revision": "6015c78+本轮未提交改动",
           "note": "一次真实运行，独立于代码里的断言"
         }
       ]
@@ -106,31 +106,6 @@
           "locator": "商品 Agent 仓：ai_search_core/session/history_utils.py:165 strip_media_fences_from_history、:577 读前剥离",
           "revision": "2af268e6e",
           "note": "读取方的既有实现，另一仓、另一作者、早于本次修复：证明写入方存下的负载读取方根本不用"
-        }
-      ]
-    },
-    {
-      "id": "L0146-B",
-      "card": "L0146",
-      "claim": "历史投影超限或解析失败时记 WARN，降级不再无声",
-      "layer": "fact",
-      "resume": false,
-      "evidence": [
-        {
-          "source_layer": "fact",
-          "ownership": "mine",
-          "independence": "unknown",
-          "locator": "对话服务仓：aichat/merchant/MerchantRecoResolver.java",
-          "revision": "e056ce54",
-          "note": "本人实现"
-        },
-        {
-          "source_layer": "fact",
-          "ownership": "mine",
-          "independence": "same_origin",
-          "locator": "对话服务仓：src/test/java/.../merchant/MerchantRecoResolverTest.java（新增 2 个用例）",
-          "revision": "e056ce54",
-          "note": "同一次提交里它自己的单测，算同一处；这条结论目前缺独立佐证，只作内部记录"
         }
       ]
     },
@@ -192,23 +167,6 @@
           "stance": "counterexample",
           "locator": "商品 Agent 仓：ai_search_core/session/history_utils.py:529 validated_sft_json_reply",
           "note": "反例：结构化输出校验里超 100000 直接判无效，不裁剪——校验场景与降级场景约束不同"
-        }
-      ]
-    },
-    {
-      "id": "L0138",
-      "card": "L0138",
-      "claim": "命中路径要与正常路径同形：缓存命中、判重命中、跨实例回源返回的对象逐字段等价",
-      "layer": "intent",
-      "resume": false,
-      "evidence": [
-        {
-          "source_layer": "intent",
-          "ownership": "others",
-          "independence": "unknown",
-          "origin": "未核验（卡内自述的四个文档类来源）",
-          "locator": "notes/lessons/L0138-*.md 的证据一节",
-          "note": "本轮无法定位到原始文档（知识文档检索 0 命中、代码搜索平台不可用）；来源是否相互独立未核验，且没有本人实现"
         }
       ]
     },

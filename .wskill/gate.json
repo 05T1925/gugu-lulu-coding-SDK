@@ -27,6 +27,12 @@
       "paths": ["packages/**", "notes/**", "spec/**", "wskill.config.json", "wskill/materials.py", "wskill/frontmatter.py"]
     },
     {
+      "name": "证据声明台账",
+      "kind": "static",
+      "command": "bin/wskill claims notes/claims.json",
+      "desc": "不写 paths：每次都跑，pre-commit 的 quick gate 与完整 gate 都会执行。校验声明结构、证据层级、成果归属、独立性推导与 revision；纯本地，不联网、不查内部仓库。台账文件缺失也算失败。"
+    },
+    {
       "name": "投影可用",
       "kind": "static",
       "command": "WSKILL_HOME=$(mktemp -d) bin/wskill apply --target $(mktemp -d)",

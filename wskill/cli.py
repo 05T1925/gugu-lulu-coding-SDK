@@ -854,9 +854,14 @@ def cmd_fingerprint(args: argparse.Namespace) -> int:
 
 
 def cmd_claims(args: argparse.Namespace) -> int:
-    """核对证据声明台账：层级、归属、独立性是否站得住。"""
+    """核对证据声明台账：层级、归属、独立性是否站得住。台账文件缺失也失败（fail closed）。"""
     if args.path and args.path != "-":
-        raw = Path(args.path).read_text(encoding="utf-8")
+        source = Path(args.path)
+        if not source.is_file():
+            return _fail("claims", "CLAIMS_FILE_MISSING",
+                         f"台账文件不存在：{args.path}（声明台账是提交前检查的一部分，不能用删除它来绕过）",
+                         args.json, 2)
+        raw = source.read_text(encoding="utf-8")
         where = args.path
     else:
         raw = sys.stdin.read()

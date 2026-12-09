@@ -202,4 +202,6 @@ wskill claims notes/claims.json     # 缺省或 - 表示从 stdin 读
 - 证据写 `source_layer`（`fact` / `intent` / `discovery`）、`ownership`（`mine` / `others` / `external_reference`）、`independence`、`locator`、`revision`，意图层再写 `origin`；反例用 `stance: counterexample` 照常登记。
 - 独立性由程序推导：两边都有 `origin` 时看 origin 是否不同；否则看 `revision`——版本不同算独立，版本相同且一条是测试文件而另一条不是算同一处（同一次提交里的实现 + 它自己的单测），版本相同但路径不同且都不是测试算独立（同一次提交里的另一处实现）。
 - 会被拦下的：截图、缺 locator、事实层缺 revision、混进事实 / 意图主张的发现层证据、声明的独立性与推导不符、事实层没有实现或没有独立佐证、意图层不足两个独立来源、`resume: true` 却没有本人实现。
-- 只有 `resume: true` 的声明把缺独立佐证、缺本人实现当错误，其余只提示——台账可以如实记下「这条证据不足」。
+- 证据不足一律是错误：待补的结论不登记进台账，只在文档里写「还缺什么」。反例用 `stance: counterexample` 照常登记，不参与支撑计数，也不会因为「没支持本人结论」被误报（但同样要可定位）。
+- **自动校验发生在哪一步**：`.wskill/gate.json` 里的「证据声明台账」检查（`kind: static`、不写 `paths`），所以 pre-commit 的 quick gate 与完整 `bin/wskill gate` 每次都会跑；台账文件缺失也算失败。纯本地，不联网、不查内部仓库。
+- **仍需人工审核**：证据内容是否真实、locator 指向的东西是否真支持这条结论、来源真伪、成果归属（谁写的、谁提交的）。程序只检查已经表达出来的证据关系，校验通过不等于经验内容为真。

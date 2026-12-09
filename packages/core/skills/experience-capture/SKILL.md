@@ -73,7 +73,9 @@ wskill lesson new --title "worktree 只隔离工作目录，hooks 和 config 是
 - 每条声明写 `layer`（`fact` / `intent`）和 `resume`（是否进「本人可直接用于简历」的集合）。
 - 每条证据写 `source_layer`（`fact` / `intent` / `discovery`）、`ownership`（`mine` / `others` / `external_reference`）、`independence`、`locator`、`revision`，意图层再写 `origin`（团队 / 平台 / 仓库）；反例用 `stance: counterexample` 照常登记。
 - 独立性由程序按 `origin`、`revision` 和「是不是测试文件」推导，与声明不一致就报错；截图、缺 locator、缺 revision 的事实层证据、混进来的发现层证据都报错。
-- `resume: true` 的声明缺本人实现或缺独立佐证是错误；其余只提示，这样台账可以如实记下「这条证据不足」。
+- 证据不足一律报错：待补的结论不登记进台账，只在文档里写清还缺什么；`resume: true` 的声明必须有本人实现。
+- **自动校验发生在 gate**：`.wskill/gate.json` 里的「证据声明台账」检查不写 `paths`，所以 pre-commit 的轻量门禁和完整 `bin/wskill gate` 每次都会跑；台账文件缺失也算失败。
+- **程序管不到的**：证据内容是否真实、locator 指向的东西是否真支持这条结论、来源真伪、成果归属。这些仍要人看；校验通过只说明证据关系写对了，不说明经验内容为真。
 
 ## 写到哪里：按「域」分流
 

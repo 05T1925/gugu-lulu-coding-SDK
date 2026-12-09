@@ -9,9 +9,12 @@
 
 from __future__ import annotations
 
+import json
 import unittest
 
+from tests.helpers import run_cli
 from wskill import claims
+from wskill.common import package_root
 
 
 def evidence(**overrides):
@@ -122,13 +125,35 @@ class OwnershipTest(unittest.TestCase):
         self.assertIn("CLAIM_NOT_MINE", codes(diags))
         self.assertFalse(verdict["ok"])
 
-    def test_missing_corroboration_blocks_resume_but_only_warns_otherwise(self):
-        items = [evidence()]
-        strict, _ = claims.check_claim(claim(resume=True, items=items), "t")
-        loose, _ = claims.check_claim(claim(resume=False, items=items), "t")
-        self.assertIn("FACT_CORROBORATION_MISSING", codes(strict))
-        self.assertTrue(any(d.level == "error" for d in strict))
-        self.assertTrue(all(d.level == "warning" for d in loose))
+    def test_missing_corroboration_is_always_an_error(self):
+        """证据不足一律报错：待补的结论不登记进台账，而不是靠 warning 留在里面。"""
+        for resume in (True, False):
+            with self.subTest(resume=resume):
+                diags, verdict = claims.check_claim(claim(resume=resume, items=[evidence()]), "t")
+                self.assertIn("FACT_CORROBORATION_MISSING", codes(diags))
+                self.assertTrue(any(d.level == "error" for d in diags))
+                self.assertFalse(verdict["ok"])
+
+    def test_insufficient_intent_sources_is_always_an_error(self):
+        for resume in (True, False):
+            with self.subTest(resume=resume):
+                diags, verdict = claims.check_claim(claim(layer="intent", resume=resume, items=[
+                    evidence(source_layer="intent", ownership="others", origin="某团队",
+                             locator="https://example.com/a"),
+                ]), "t")
+                self.assertIn("INTENT_SOURCES_INSUFFICIENT", codes(diags))
+                self.assertFalse(verdict["ok"])
+
+    def test_others_without_resume_is_not_misreported(self):
+        """他人成果可以如实登记为内部参考，只要不进简历集合。"""
+        diags, verdict = claims.check_claim(claim(layer="intent", resume=False, items=[
+            evidence(source_layer="intent", ownership="others", origin="某团队", locator="https://example.com/a"),
+            evidence(source_layer="intent", ownership="others", origin="另一个项目",
+                     locator="https://example.com/b", independence="independent"),
+        ]), "t")
+        self.assertEqual(codes(diags), set())
+        self.assertTrue(verdict["ok"])
+        self.assertEqual(verdict["mine"], 0)
 
     def test_mine_with_independent_corroboration_passes(self):
         diags, verdict = claims.check_claim(claim(resume=True, items=[
@@ -155,14 +180,68 @@ class CounterexampleTest(unittest.TestCase):
         self.assertEqual(verdict["counterexamples"], 1)
         self.assertEqual(verdict["independent"], 1)
 
+    def test_counterexample_still_must_be_locatable(self):
+        """反例不因为「没支持本人结论」被误报，但同样要可定位：截图与发现层不能登记成反例。"""
+        diags, _ = claims.check_claim(claim(layer="intent", items=[
+            evidence(source_layer="intent", ownership="others", origin="某团队", locator="https://example.com/a"),
+            evidence(source_layer="intent", ownership="external_reference", origin="某开源项目",
+                     locator="https://github.com/o/r/blob/sha/x.py", independence="independent"),
+            evidence(source_layer="discovery", ownership="others", origin="代码搜索平台",
+                     stance="counterexample", locator="某项目也有这段实现", revision=""),
+        ]), "t")
+        self.assertIn("EVIDENCE_DISCOVERY_NOT_PROOF", codes(diags))
+
+
+class CommandTest(unittest.TestCase):
+    def test_bad_ledger_exits_non_zero(self):
+        code, payload = run_cli("claims", stdin=json.dumps({"claims": [claim(resume=True, items=[
+            evidence(ownership="others", locator="src/other/history.py"),
+            evidence(ownership="others", locator="src/other/reader.py", independence="independent"),
+        ])]}))
+        self.assertEqual(code, 1)
+        self.assertFalse(payload["ok"])
+        self.assertTrue(any(item["code"] == "CLAIM_NOT_MINE" for item in payload["diagnostics"]))
+
+    def test_legal_ledger_exits_zero(self):
+        code, payload = run_cli("claims", stdin=json.dumps({"claims": [claim(resume=True, items=[
+            evidence(locator="src/service/history.py", revision="abc1234"),
+            evidence(ownership="others", locator="src/other/reader.py", revision="def5678",
+                     independence="independent"),
+        ])]}))
+        self.assertEqual(code, 0)
+        self.assertTrue(payload["ok"])
+
+    def test_missing_ledger_file_fails_closed(self):
+        code, payload = run_cli("claims", "notes/does-not-exist.json")
+        self.assertEqual(code, 2)
+        self.assertEqual(payload["error"]["code"], "CLAIMS_FILE_MISSING")
+
+
+class GateIntegrationTest(unittest.TestCase):
+    """claims 必须真的在提交路径上：门禁配置里有它、kind 是 static、没写 paths，quick 模式也跑。"""
+
+    def setUp(self):
+        from wskill import gate
+
+        self.gate = gate
+        config, diags = gate.load_config(package_root())
+        self.assertEqual([d.render() for d in diags], [])
+        self.checks = [gate.Check.from_dict(item) for item in config["checks"]]
+
+    def test_claims_check_is_configured(self):
+        check = next(c for c in self.checks if c.name == "证据声明台账")
+        self.assertEqual(check.kind, "static")
+        self.assertIsNone(check.paths)
+        self.assertIn("claims", check.command)
+
+    def test_claims_check_runs_in_quick_gate(self):
+        quick = [c for c in self.checks if c.kind not in ("unit", "e2e")]
+        decisions, _ = self.gate.select(quick, [], ["docs/readme.md"], False, "HEAD")
+        self.assertEqual(decisions["证据声明台账"], "")
+
 
 class LedgerTest(unittest.TestCase):
     def test_repo_ledger_is_clean(self):
-        import json
-        from pathlib import Path
-
-        from wskill.common import package_root
-
         path = package_root() / "notes" / "claims.json"
         if not path.is_file():
             self.skipTest("没有 notes/claims.json")

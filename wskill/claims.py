@@ -29,8 +29,8 @@
 3. 版本相同：路径相同算同一处；一条是测试文件而另一条不是，算同一处（同一次提交里的
    实现 + 它自己的单测）；两条都不是测试且路径不同，算独立（同一次提交里的另一处实现或配置）。
 
-只有「声明要进简历集合」的声明才把缺独立佐证、缺本人实现当错误；其余只提示，
-这样一份台账可以如实记下「这条证据不足」，而不是逼人把它删掉。
+只有「声明要进简历集合」时才额外要求本人实现；证据不足一律是错误——
+待补的结论不登记进台账，只在文档里写明「还缺什么」，这样台账里的每一条都是当前站得住的。
 """
 
 from __future__ import annotations
@@ -94,7 +94,7 @@ def check_claim(claim: dict[str, Any], where: str) -> tuple[list[Diagnostic], di
     diags: list[Diagnostic] = []
     claim_id = str(claim.get("id") or "(无 id)")
     path = f"{where}#{claim_id}"
-    strict = claim.get("resume") is True
+    in_resume_set = claim.get("resume") is True
 
     if claim.get("layer") not in CLAIM_LAYERS:
         diags.append(Diagnostic(path, "CLAIM_LAYER_INVALID", f"layer 只能是 {' / '.join(CLAIM_LAYERS)}"))
@@ -165,29 +165,27 @@ def check_claim(claim: dict[str, Any], where: str) -> tuple[list[Diagnostic], di
         if not implementations:
             diags.append(Diagnostic(path, "FACT_IMPLEMENTATION_MISSING",
                                     "事实层要有实现证据（source_layer=fact 且 ownership 为 mine / others）；"
-                                    "外部参考不能当实现", level="error" if strict else "warning"))
+                                    "外部参考不能当实现"))
         if not independent:
             diags.append(Diagnostic(path, "FACT_CORROBORATION_MISSING",
                                     "事实层要「实现 + 一处独立佐证」：没有与实现相互独立的第二条证据"
-                                    "（同一次提交里的实现 + 它自己的单测算同一处）",
-                                    level="error" if strict else "warning"))
+                                    "（同一次提交里的实现 + 它自己的单测算同一处）"))
     else:
         origins = {str(item.get("origin") or "") for item in [primary, *independent] if item and item.get("origin")}
         if len(origins) < 2:
             diags.append(Diagnostic(path, "INTENT_SOURCES_INSUFFICIENT",
                                     "意图层要两个独立来源：现在相互独立且 origin 不同的证据不足两个"
-                                    "（单篇文章、或同团队的多篇文档都算一个来源）",
-                                    level="error" if strict else "warning"))
+                                    "（单篇文章、或同团队的多篇文档都算一个来源）"))
 
     mine = [item for item in supported if item.get("ownership") == "mine" and item.get("source_layer") == "fact"]
-    if strict and not mine:
+    if in_resume_set and not mine:
         diags.append(Diagnostic(path, "CLAIM_NOT_MINE",
                                 "要进「本人可直接用于简历」的集合，必须有 ownership=mine 的事实层证据；"
                                 "他人成果与外部参考不能证明本人做过"))
 
     counterexamples = [item for item in items if isinstance(item, dict) and not _supports(item)]
     ok = not any(d.level == "error" for d in diags)
-    return diags, {"id": claim_id, "layer": layer, "resume": bool(strict), "ok": ok,
+    return diags, {"id": claim_id, "layer": layer, "resume": bool(in_resume_set), "ok": ok,
                    "independent": len(independent), "mine": len(mine),
                    "warnings": sum(1 for d in diags if d.level == "warning"),
                    "counterexamples": len(counterexamples)}
