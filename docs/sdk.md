@@ -21,6 +21,7 @@
 | `scan` | 敏感信息、本机路径、自定义敏感词、大文件 |
 | `gate` | 按改动路径选检查并执行 |
 | `evidence` | plan / execute / resume、计划指纹、六态证据、脱敏 |
+| `claims` | 证据声明台账：层级（事实 / 意图 / 发现）、归属（本人 / 他人 / 外部参考）、独立性推导 |
 | `delivery` / `flow` | 交付记录；阶段状态机与决策账本 |
 | `records` | 交付、决策、门禁记录写在哪（别人的仓库里默认写到仓库外） |
 | `infer` / `signals` | 从 diff 反推任务画像；画像信号表 |
@@ -188,3 +189,17 @@ from wskill.evidence import Operation, plan, execute, resume, redact, plan_finge
 | `redact(obj)` | 递归脱敏 |
 
 六种状态：ready / verified / submitted / uncertain / blocked / failed。示例见 `packages/core/skills/safe-ops/references/sdk-example.md`。
+
+## claims：证据声明台账
+
+```bash
+wskill claims notes/claims.json     # 缺省或 - 表示从 stdin 读
+```
+
+把「这条结论靠什么成立」写成数据，替人记住第五问的口径：
+
+- 声明写 `layer`（`fact` / `intent`）与 `resume`（是否进「本人可直接用于简历」的集合）。
+- 证据写 `source_layer`（`fact` / `intent` / `discovery`）、`ownership`（`mine` / `others` / `external_reference`）、`independence`、`locator`、`revision`，意图层再写 `origin`；反例用 `stance: counterexample` 照常登记。
+- 独立性由程序推导：两边都有 `origin` 时看 origin 是否不同；否则看 `revision`——版本不同算独立，版本相同且一条是测试文件而另一条不是算同一处（同一次提交里的实现 + 它自己的单测），版本相同但路径不同且都不是测试算独立（同一次提交里的另一处实现）。
+- 会被拦下的：截图、缺 locator、事实层缺 revision、混进事实 / 意图主张的发现层证据、声明的独立性与推导不符、事实层没有实现或没有独立佐证、意图层不足两个独立来源、`resume: true` 却没有本人实现。
+- 只有 `resume: true` 的声明把缺独立佐证、缺本人实现当错误，其余只提示——台账可以如实记下「这条证据不足」。

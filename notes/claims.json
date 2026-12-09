@@ -1,0 +1,241 @@
+{
+  "version": 1,
+  "note": "证据声明台账：每条结论靠什么成立、属于哪一层、归谁、是否独立。locator 只写到模块相对路径，内部仓与内部提交不写组织名、项目代号与他人姓名。",
+  "claims": [
+    {
+      "id": "L0038-A",
+      "card": "L0038",
+      "claim": "规则不会因为 when 写了词表外的值、any/none 占位值，或没有 when / always / requires 而永远选不中",
+      "layer": "fact",
+      "resume": true,
+      "evidence": [
+        {
+          "source_layer": "fact",
+          "ownership": "mine",
+          "independence": "unknown",
+          "locator": "wskill/vocab.py: check_when",
+          "revision": "41dba6d",
+          "note": "实现：when 的每个取值必须是词表正式值"
+        },
+        {
+          "source_layer": "fact",
+          "ownership": "mine",
+          "independence": "independent",
+          "locator": "wskill/materials.py: check_rule_selection、check_rule_reachability",
+          "revision": "ef0621f",
+          "note": "另一处实现：占位值、未知维度、以及三者都没有的规则分别报错"
+        },
+        {
+          "source_layer": "fact",
+          "ownership": "mine",
+          "independence": "same_origin",
+          "locator": "tests/test_materials.py",
+          "revision": "41dba6d",
+          "note": "与 check_when 同一次提交的单测，算同一处"
+        }
+      ]
+    },
+    {
+      "id": "L0038-B",
+      "card": "L0038",
+      "claim": "两个真实任务的画像固化为回归样例：21 条必须选中、16 条必须不选中，实测通过",
+      "layer": "fact",
+      "resume": true,
+      "evidence": [
+        {
+          "source_layer": "fact",
+          "ownership": "mine",
+          "independence": "unknown",
+          "locator": "tests/selection_cases/round17-capi-history.json",
+          "revision": "ee049a9",
+          "note": "第一个真实任务的画像与断言"
+        },
+        {
+          "source_layer": "fact",
+          "ownership": "mine",
+          "independence": "independent",
+          "locator": "tests/selection_cases/round18-rn-holiday-skin.json",
+          "revision": "1241376",
+          "note": "第二个真实任务的画像与断言"
+        },
+        {
+          "source_layer": "fact",
+          "ownership": "mine",
+          "independence": "independent",
+          "locator": "tests/test_selection_regression.py",
+          "revision": "1241376",
+          "note": "执行断言的测试，与第一个样例不在同一次提交"
+        },
+        {
+          "source_layer": "fact",
+          "ownership": "mine",
+          "independence": "independent",
+          "locator": "运行记录：python3 -m unittest tests.test_selection_regression（3.9 与 3.13 均通过）",
+          "revision": "6fa9aa9+本轮未提交改动",
+          "note": "一次真实运行，独立于代码里的断言"
+        }
+      ]
+    },
+    {
+      "id": "L0146-A",
+      "card": "L0146",
+      "claim": "写入方在写历史前按读取方的同一规则剥离渲染负载，问答之后的电商轮不再整段丢历史",
+      "layer": "fact",
+      "resume": true,
+      "evidence": [
+        {
+          "source_layer": "fact",
+          "ownership": "mine",
+          "independence": "unknown",
+          "locator": "对话服务仓：aichat/domain/history/HistoryReplayText.java、aichat/service/AiChatHistoryUpdater.java",
+          "revision": "11dcbbbe",
+          "note": "本人实现"
+        },
+        {
+          "source_layer": "fact",
+          "ownership": "mine",
+          "independence": "same_origin",
+          "locator": "对话服务仓：src/test/java/.../domain/history/HistoryReplayTextTest.java（新增 6 个用例）",
+          "revision": "11dcbbbe",
+          "note": "同一次提交里它自己的单测，算同一处"
+        },
+        {
+          "source_layer": "fact",
+          "ownership": "others",
+          "independence": "independent",
+          "locator": "商品 Agent 仓：ai_search_core/session/history_utils.py:165 strip_media_fences_from_history、:577 读前剥离",
+          "revision": "2af268e6e",
+          "note": "读取方的既有实现，另一仓、另一作者、早于本次修复：证明写入方存下的负载读取方根本不用"
+        }
+      ]
+    },
+    {
+      "id": "L0146-B",
+      "card": "L0146",
+      "claim": "历史投影超限或解析失败时记 WARN，降级不再无声",
+      "layer": "fact",
+      "resume": false,
+      "evidence": [
+        {
+          "source_layer": "fact",
+          "ownership": "mine",
+          "independence": "unknown",
+          "locator": "对话服务仓：aichat/merchant/MerchantRecoResolver.java",
+          "revision": "e056ce54",
+          "note": "本人实现"
+        },
+        {
+          "source_layer": "fact",
+          "ownership": "mine",
+          "independence": "same_origin",
+          "locator": "对话服务仓：src/test/java/.../merchant/MerchantRecoResolverTest.java（新增 2 个用例）",
+          "revision": "e056ce54",
+          "note": "同一次提交里它自己的单测，算同一处；这条结论目前缺独立佐证，只作内部记录"
+        }
+      ]
+    },
+    {
+      "id": "L0146-C",
+      "card": "L0146",
+      "claim": "长度上限是保护不是开关：超限先丢可选、可重建的部分，核心照常处理；上限检查放在裁剪之后，按实际要用的那部分算长度",
+      "layer": "intent",
+      "resume": false,
+      "evidence": [
+        {
+          "source_layer": "intent",
+          "ownership": "external_reference",
+          "independence": "unknown",
+          "origin": "vLLM",
+          "locator": "https://github.com/vllm-project/vllm/blob/8fd55d77fceec38d4d3367dbfca98f33733f88fc/vllm/renderers/params.py#L636-L647",
+          "note": "裁剪 → 补齐 → 长度检查的顺序，注释写明先补齐会让左侧裁剪只留下补齐符；只证明这是通用做法，不证明本人实现"
+        },
+        {
+          "source_layer": "intent",
+          "ownership": "others",
+          "independence": "independent",
+          "origin": "对话服务仓",
+          "locator": "对话服务仓：aichat/util/AiChatSessionUtil.java:127 truncateTitle",
+          "note": "超 250 字截断保留前段，不整段放弃"
+        },
+        {
+          "source_layer": "intent",
+          "ownership": "external_reference",
+          "independence": "same_origin",
+          "origin": "vLLM",
+          "stance": "counterexample",
+          "locator": "https://github.com/vllm-project/vllm/blob/8fd55d77fceec38d4d3367dbfca98f33733f88fc/vllm/renderers/params.py#L405-L428",
+          "note": "反例：默认不裁剪，超长直接报错；裁剪要显式配置 truncation_side"
+        },
+        {
+          "source_layer": "intent",
+          "ownership": "others",
+          "independence": "same_origin",
+          "origin": "对话服务仓",
+          "stance": "counterexample",
+          "locator": "对话服务仓：aichat/function/EmojiTemplateFunction.java:129 invalidReason",
+          "note": "反例：prompt 超 500 直接判 prompt_too_long，不截断——语义整体不能截"
+        },
+        {
+          "source_layer": "intent",
+          "ownership": "others",
+          "independence": "same_origin",
+          "origin": "对话服务仓",
+          "stance": "counterexample",
+          "locator": "对话服务仓：aichat/function/ChatSuggestionParser.java:17 parse",
+          "note": "反例：整段超 65536 静默返回空列表且无日志；同文件里单项超限则跳过该条、保留其余"
+        },
+        {
+          "source_layer": "intent",
+          "ownership": "others",
+          "independence": "independent",
+          "origin": "商品 Agent 仓",
+          "stance": "counterexample",
+          "locator": "商品 Agent 仓：ai_search_core/session/history_utils.py:529 validated_sft_json_reply",
+          "note": "反例：结构化输出校验里超 100000 直接判无效，不裁剪——校验场景与降级场景约束不同"
+        }
+      ]
+    },
+    {
+      "id": "L0138",
+      "card": "L0138",
+      "claim": "命中路径要与正常路径同形：缓存命中、判重命中、跨实例回源返回的对象逐字段等价",
+      "layer": "intent",
+      "resume": false,
+      "evidence": [
+        {
+          "source_layer": "intent",
+          "ownership": "others",
+          "independence": "unknown",
+          "origin": "未核验（卡内自述的四个文档类来源）",
+          "locator": "notes/lessons/L0138-*.md 的证据一节",
+          "note": "本轮无法定位到原始文档（知识文档检索 0 命中、代码搜索平台不可用）；来源是否相互独立未核验，且没有本人实现"
+        }
+      ]
+    },
+    {
+      "id": "L0145",
+      "card": "L0145",
+      "claim": "运行时加载的代码包：签名覆盖要执行的字节、每次加载都重验、序号只升、试运行失败自动退回",
+      "layer": "intent",
+      "resume": false,
+      "evidence": [
+        {
+          "source_layer": "intent",
+          "ownership": "others",
+          "independence": "unknown",
+          "origin": "一个前端安全扫描 Skill（二手清单）",
+          "locator": "notes/lessons/L0145-*.md 的证据一节",
+          "note": "只给检查点，未给实现"
+        },
+        {
+          "source_layer": "intent",
+          "ownership": "others",
+          "independence": "independent",
+          "origin": "一个独立客户端项目（他人实现）",
+          "locator": "notes/lessons/L0145-*.md 的证据一节",
+          "note": "核读的是他人实现；本轮未复核其 revision，因此不登记为事实层"
+        }
+      ]
+    }
+  ]
+}

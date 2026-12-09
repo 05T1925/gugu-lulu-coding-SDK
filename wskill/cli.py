@@ -27,6 +27,7 @@
     wskill decide 名字 < decision.json / wskill decisions 名字   决策账本
     wskill lesson new|list|churn [--worktree] [--record]   经验卡片；churn 统计每轮删卡数与存量审计停止条件
     wskill fingerprint < plan.json / wskill redact < data  计划指纹、脱敏
+    wskill claims [台账.json]          核对证据声明：层级（事实/意图/发现）、归属（本人/他人/外部参考）、独立性
 """
 
 from __future__ import annotations
@@ -37,8 +38,8 @@ import sys
 from pathlib import Path
 from typing import Any, Sequence
 
-from wskill import (__version__, config, delivery, evidence, flow, gate, infer, init, install, lessons, materials,
-                    projection, records, rules, scan)
+from wskill import (__version__, claims, config, delivery, evidence, flow, gate, infer, init, install, lessons,
+                    materials, projection, records, rules, scan)
 from wskill.common import Diagnostic, Report, emit, find_root, package_root, relpath
 
 ROOT_MARKERS = (".wskill", "packages", ".git")
@@ -852,6 +853,36 @@ def cmd_fingerprint(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_claims(args: argparse.Namespace) -> int:
+    """核对证据声明台账：层级、归属、独立性是否站得住。"""
+    if args.path and args.path != "-":
+        raw = Path(args.path).read_text(encoding="utf-8")
+        where = args.path
+    else:
+        raw = sys.stdin.read()
+        where = "stdin"
+    try:
+        data = json.loads(raw)
+    except ValueError as error:
+        raise SystemExit(f"{where} 不是合法 JSON：{error}")
+    diags, verdicts = claims.check_claims(data, where)
+    report = Report("claims")
+    report.extend(diags)
+    report.data["claims"] = verdicts
+    payload = report.to_dict()
+    lines = [item.render() for item in report.diagnostics]
+    for verdict in verdicts:
+        lines.append(f"{verdict['id']}（{verdict.get('layer', '?')}，"
+                     f"简历集合={'是' if verdict.get('resume') else '否'}）："
+                     f"独立佐证 {verdict.get('independent', 0)} 条、本人实现 {verdict.get('mine', 0)} 条、"
+                     f"反例 {verdict.get('counterexamples', 0)} 条 → "
+                     + ("成立" if verdict.get("ok") and not verdict.get("warnings")
+                        else "成立但证据不足" if verdict.get("ok") else "不成立"))
+    lines.append(f"核对 {len(verdicts)} 条声明：{payload['errors']} 个错误，{payload['warnings']} 个提示")
+    emit(payload, args.json, lines)
+    return 0 if report.ok else 1
+
+
 def cmd_redact(args: argparse.Namespace) -> int:
     raw = sys.stdin.read()
     try:
@@ -1024,6 +1055,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = add("fingerprint", "计算 stdin 里计划 JSON 的指纹")
     p.set_defaults(func=cmd_fingerprint)
+
+    p = add("claims", "核对证据声明台账：证据层级、成果归属、独立性是否站得住（缺省从 stdin 读）")
+    p.add_argument("path", nargs="?", help="台账 JSON 文件；缺省或 - 表示从 stdin 读")
+    p.set_defaults(func=cmd_claims)
 
     p = add("redact", "脱敏 stdin 里的 JSON 或文本")
     p.set_defaults(func=cmd_redact)

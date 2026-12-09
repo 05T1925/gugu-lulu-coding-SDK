@@ -66,6 +66,15 @@ wskill lesson new --title "worktree 只隔离工作目录，hooks 和 config 是
 1. 「离在线一致性要用同样本对拍」（意图层）：两篇同团队、同平台的文档，仍不成立——文档再多也是一个来源。
 2. 「某做法是团队共识」（意图层）：只有提交说明或注释里的断言，没有实现佐证，不成立。
 
+### 让程序核对：证据声明台账
+
+口径写在这里只能靠人记。要让「发现层不能当证据」「同提交实现 + 自己的单测算一处」「外部参考不能证明本人做过」「他人成果不能进简历集合」被真正拦住，把结论和证据写成 `notes/claims.json`，跑 `wskill claims notes/claims.json`：
+
+- 每条声明写 `layer`（`fact` / `intent`）和 `resume`（是否进「本人可直接用于简历」的集合）。
+- 每条证据写 `source_layer`（`fact` / `intent` / `discovery`）、`ownership`（`mine` / `others` / `external_reference`）、`independence`、`locator`、`revision`，意图层再写 `origin`（团队 / 平台 / 仓库）；反例用 `stance: counterexample` 照常登记。
+- 独立性由程序按 `origin`、`revision` 和「是不是测试文件」推导，与声明不一致就报错；截图、缺 locator、缺 revision 的事实层证据、混进来的发现层证据都报错。
+- `resume: true` 的声明缺本人实现或缺独立佐证是错误；其余只提示，这样台账可以如实记下「这条证据不足」。
+
 ## 写到哪里：按「域」分流
 
 先问一句：这条讲的是**代码的行为**，还是**怎么操作平台或工具**？
