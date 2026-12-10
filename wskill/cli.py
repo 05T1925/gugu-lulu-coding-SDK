@@ -29,6 +29,7 @@
     wskill fingerprint < plan.json / wskill redact < data  计划指纹、脱敏
     wskill claims [台账.json]          核对证据声明：层级（事实/意图/发现）、归属（本人/他人/外部参考）、独立性
     wskill run-result <结果.json> [--markdown-out 文件]  校验 loom 运行结果并生成任务交付摘要
+    wskill project-context <项目根> [--output 文件]   只读发现项目上下文与任务契约，不执行项目脚本
 """
 
 from __future__ import annotations
@@ -40,7 +41,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from wskill import (__version__, claims, config, delivery, evidence, flow, gate, infer, init, install, lessons,
-                    materials, projection, records, rules, runresult, scan)
+                    materials, projection, projectcontext, records, rules, runresult, scan)
 from wskill.common import Diagnostic, Report, emit, find_root, package_root, relpath
 
 ROOT_MARKERS = (".wskill", "packages", ".git")
@@ -849,6 +850,40 @@ def _lesson_churn(root: Path, folder: Path, args: argparse.Namespace) -> int:
     return 0 if report.ok else 1
 
 
+def cmd_project_context(args: argparse.Namespace) -> int:
+    """只读生成项目上下文；unknown 是合法结果，不代表命令失败。"""
+    data, diags = projectcontext.build_project_context(
+        Path(args.project_root),
+        contract_path=Path(args.contract) if args.contract else None,
+        overrides_path=Path(args.overrides) if args.overrides else None,
+    )
+    report = Report("project-context")
+    report.extend(diags)
+    if report.ok:
+        report.data["context"] = data
+        if args.output:
+            try:
+                Path(args.output).write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            except OSError as error:
+                return _fail("project-context", "PROJECT_CONTEXT_WRITE_FAILED", str(error), args.json, 2)
+            report.data["output"] = args.output
+    payload = report.to_dict()
+    if report.ok:
+        contract = data["taskContract"]
+        lines = [
+            f"项目：{data['projectRoot']}",
+            "语言（推断）：" + ("、".join(data["inferred"]["languages"]) or "unknown"),
+            f"指令文件（发现）：{len(data['detected']['instructionFiles'])} 个",
+            f"任务目标（契约）：{contract['goal'] or 'unknown'}",
+            f"验收命令：{len(contract['acceptanceCommands'])} 条；未知项：{'、'.join(data['unknown']) or '无'}",
+            f"人工覆盖：{len(data['overrides'])} 条",
+        ]
+    else:
+        lines = [item.render() for item in report.diagnostics]
+    emit(payload, args.json, lines)
+    return 0 if report.ok else 1
+
+
 def cmd_run_result(args: argparse.Namespace) -> int:
     """校验 loom/Node 运行结果；合法时输出 JSON 摘要并可选写 Markdown。"""
     if args.path == "-":
@@ -1110,6 +1145,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--require", choices=("verified",), help="额外要求 success + verified，供交付门禁使用")
     p.add_argument("--markdown-out", help="校验通过后写 Markdown 交付摘要")
     p.set_defaults(func=cmd_run_result)
+
+    p = add("project-context", "只读探测项目指令、依赖、测试/CI 与任务契约；不执行被扫描项目的脚本")
+    p.add_argument("project_root", help="任意本地项目根目录")
+    p.add_argument("--contract", help="任务契约 JSON；缺省读项目内 .agent/task-contract.json")
+    p.add_argument("--overrides", help="人工覆盖 JSON；缺省读项目内 .agent/overrides.json")
+    p.add_argument("--output", help="把完整 project-context JSON 写到这个文件")
+    p.set_defaults(func=cmd_project_context)
 
     p = add("claims", "核对证据声明台账：证据层级、成果归属、独立性是否站得住（缺省从 stdin 读）")
     p.add_argument("path", nargs="?", help="台账 JSON 文件；缺省或 - 表示从 stdin 读")

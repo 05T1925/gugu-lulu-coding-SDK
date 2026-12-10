@@ -23,6 +23,7 @@
 | `evidence` | plan / execute / resume、计划指纹、六态证据、脱敏 |
 | `claims` | 证据声明台账：层级（事实 / 意图 / 发现）、归属（本人 / 他人 / 外部参考）、独立性推导 |
 | `runresult` | 版本化 loom 运行结果校验、结果 hash、JSON / Markdown 交付摘要 |
+| `projectcontext` | 只读项目探测、任务契约、人工覆盖与显式 unknown |
 | `delivery` / `flow` | 交付记录；阶段状态机与决策账本 |
 | `records` | 交付、决策、门禁记录写在哪（别人的仓库里默认写到仓库外） |
 | `infer` / `signals` | 从 diff 反推任务画像；画像信号表 |
@@ -219,3 +220,16 @@ wskill run-result /tmp/run-result.json --require verified --markdown-out /tmp/de
 - `--require verified` 供门禁使用：格式合法但 partial/failed 也不能放行。
 - `runId + resultHash` 提供不依赖 Git 的运行标识与内容 hash；不替代工程 commit/MR。
 - 完整契约与 adapter 边界见 `packages/agent-runtime/skills/portable-agent-delivery/references/run-result.md`，可运行示例见 `docs/portable-agent-kit.md`。
+
+## project-context：执行前的项目上下文与任务契约
+
+```bash
+wskill project-context examples/project-context-python --output /tmp/context.json --json
+node examples/portable-agent-demo/run-task.mjs --context /tmp/context.json --output /tmp/result.json
+wskill run-result /tmp/result.json --require verified --markdown-out /tmp/delivery.md
+```
+
+- `schemaVersion=1` 分开 detected、declared、inferred、unknown、overrides 和有效 taskContract。
+- 找不到测试命令、指令优先级或契约字段时保持 unknown；人工覆盖必须有 reason/source，且不冒充项目声明。
+- 只读通用指令、清单、测试/CI/钩子配置；不执行被扫描项目的依赖安装、构建、测试或脚本。
+- 契约与覆盖文件必须位于项目根内；完整字段见 `packages/agent-runtime/skills/portable-agent-delivery/references/project-context.md`。

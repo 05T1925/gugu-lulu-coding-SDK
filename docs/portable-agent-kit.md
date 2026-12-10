@@ -2,7 +2,7 @@
 
 本文服务一条可运行链路：loom/Node 产生版本化运行结果 → wskill/Python 校验并要求核验 → gate 执行 → 输出 JSON 与 Markdown 摘要。完整字段契约见 `packages/agent-runtime/skills/portable-agent-delivery/references/run-result.md`。
 
-## 1. 来源清单（2026-12-10）
+## 1. 来源清单（第 33 轮基线，已被第 34 轮覆盖更新）
 
 “可访问”只表示入口存在或命令可用，不表示已读完。只有 P1 在本轮深读；G1/G2 是既往公开源码阅读，本轮没有重新检索。业务仓仅盘点入口，未读取代码、文档或配置。
 
@@ -33,17 +33,35 @@
 | G2 开源评测框架 | 公开仓可访问；既往深读，本轮未重查 | 召回与精确分指标 | 外部参考/意图层 | 计数口径分离，未知不冒充通过 | 同上 |
 | W1 浏览器账号 | 用户授权可用；本轮未使用 | 无 | 发现层 | 需要公开资料时才使用 | 登录态、Cookie、账号永不进产物 |
 
+### 第 34 轮覆盖更新
+
+第 34 轮把参考目录内嵌工作树也纳入：共 **63 个 Git 工作树，全部可访问并有固定 HEAD**；关键源码深读 5、流程深读 2、结构阅读 56。P1–P6、B1–B15 与 R1–R3 内 42 个嵌套工作树全部覆盖，D1 仅作发现层。逐仓路径、HEAD、模块与来源映射保存在本机私有状态区，不进入公开仓。
+
+知识平台执行两组精准查询：资料库均 0 命中，知识库/云文档/网盘/会议来源均返回 `exchange_failed`，采用文档 0；内部代码搜索 CLI 不存在，未重试。公开校准深读三个固定 revision：
+
+- Codex `0f2f1d2c848b00d98373915bbeed986f4df56438`：本地覆盖优先、默认回退及错误恢复测试。
+- Gemini CLI `35ffa2f5c33482848418bda71b8e3585b93d2d6b`：分层记忆发现、文件身份去重和异常路径测试。
+- spec-kit `27e16416ee39fe55ab38310044b47a137490c47b`：独立验收场景、显式 NEEDS CLARIFICATION 和任务范围。
+
+三个公开参考分别为 Apache-2.0、Apache-2.0、MIT；公开产物只保留抽象原则和自写实现。
+
+**五条共性**：① 指令分层且本地覆盖要有明确顺序；② 项目声明的命令优先，未知不猜；③ 本地验证、真实外部执行与发布状态分开；④ 失败、跳过、未知必须显式；⑤ 契约、实现、验证和交付记录需要同一事实源。
+
+**三条分歧**：① 根/模块/本地/宿主指令优先级没有统一顺序；② 测试入口有统一脚本与语言原生命令两类；③ 长任务恢复从内存 checkpoint 到持久化事件差异很大，v1 不抹平。
+
+**三条不适用**：内部部署/评审/交付平台流程不进核心；README 或目录中的规划不能当实现；不得按语言猜测试命令，也不得在上下文扫描时执行项目脚本。
+
 ## 2. 能力矩阵
 
-| 一般能力 | 抽象来源 | 证据层级 | 适用边界/反例 | 进入 MVP |
-|---|---|---|---|---|
-| 项目上下文与规则发现 | P1 materials/config/rules + Skill 约定 | 事实层 | 字面词表与包选择会漏选；项目规范仍优先 | Skill 步骤，不改选择器 |
-| 任务拆解、范围与停止条件 | P1 dev-loop、runFlow phase/script | 事实 + 意图层 | 轻量结果不替代长任务持久化与人工审批 | Skill + 示例 phase |
-| 测试、静态检查、门禁、失败分类 | P1 gate + node:test | 事实层 | 跳过不是通过；契约合法不等于任务成功 | 是 |
-| 证据声明、归属、运行结果、交付摘要 | P1 claims + 新 run-result | 事实层 | 不判断证据语义、相关性与业务价值 | 是 |
-| 跨语言运行时、结构化事件、钩子 | P1 EventLog/runFlow + pre-commit/gate | 事实层 | Node≥18、Python≥3.9；v1 目前 experimental | 是 |
-| Skill 发现、加载与使用 | P1 物料投影 + SkillRegistry | 事实层 | 不声称兼容所有 Agent/IDE | 新增一个 Skill |
-| 本地运行 ID 与结果 hash | 本轮单一实现 | **experimental** | 不能替代代码评审、MR 或合入状态 | 是 |
+| 一般能力 | 具体依据 | 独立来源数 | 反例与边界 | 状态 | 落点 |
+|---|---|---:|---|---|---|
+| 指令发现、分层与本地覆盖 | 多个项目的根/模块指令、公开 CLI 覆盖与回退测试 | 5 | 不同宿主优先级冲突时保持 unknown | stable | 核心 detected/declared + Skill |
+| 技术栈、依赖与测试入口识别 | 清单、lockfile、测试配置、显式 NEEDS CLARIFICATION | 6 | README 规划不是实现；无声明命令不猜 | stable（探测）/experimental（命令推断） | 核心 |
+| 目标、范围、非目标、验收与禁止事项 | 任务模板、验收场景、显式外部执行开关 | 4 | 未填写字段保持 unknown，不自动补测试 | stable | 核心 task-contract |
+| 验证状态、失败分类与人工限制 | gate、run-result、合成/真实验收分离 | 4 | skipped 不是 passed；合法契约不等于已核验 | stable | 核心 run-result + gate |
+| 长任务恢复、事件与交接 | 事件日志、checkpoint、显式运行记录 | 3 | v1 不统一内存与持久化恢复语义 | experimental | Skill；不做完整恢复框架 |
+| Skill 发现、加载与使用 | 物料投影、区域路由、公开 CLI 记忆发现 | 5 | 不宣称兼容所有 Agent/IDE | stable | Skill |
+| 本地运行 ID 与结果 hash | 本仓运行结果与内容 hash | 1 | 不替代代码评审、MR 或合入状态 | experimental | 核心 run-result |
 
 ## 3. 产品边界
 
@@ -70,6 +88,23 @@ bin/wskill gate --root examples/portable-agent-demo --all
 
 第一条命令由 loom 执行虚构测试并写 `run-result.json` 与结构化事件；第二条由 wskill 校验并写 JSON/Markdown 摘要；第三条通过示例项目自己的 `.wskill/gate.json` 再执行同一校验，作为交付门禁。
 
+第 34 轮上游闭环多了 project-context 与任务契约，run-result v1 不变：
+
+```bash
+TMP=$(mktemp -d)
+for PROJECT in project-context-python project-context-node; do
+  bin/wskill project-context "examples/$PROJECT" \
+    --output "$TMP/$PROJECT.context.json" --json
+  node examples/portable-agent-demo/run-task.mjs \
+    --context "$TMP/$PROJECT.context.json" \
+    --output "$TMP/$PROJECT.result.json"
+  bin/wskill run-result "$TMP/$PROJECT.result.json" \
+    --require verified --markdown-out "$TMP/$PROJECT.md" --json
+done
+```
+
+完整 project-context/task-contract 契约见 `packages/agent-runtime/skills/portable-agent-delivery/references/project-context.md`。
+
 ## 5. CLI / SDK 示例
 
 ```js
@@ -90,7 +125,7 @@ if not errors:
     markdown = render_markdown(data)
 ```
 
-实际新增公共接口只有：Node `RUN_RESULT_SCHEMA_VERSION/createRunResult/finalizeRunResult`；Python `validate_result/result_hash/build_summary/render_markdown`；CLI `wskill run-result`。它们都被示例或测试实际使用。
+实际新增公共接口：Node `RUN_RESULT_SCHEMA_VERSION/createRunResult/finalizeRunResult`；Python run-result `validate_result/result_hash/build_summary/render_markdown`；Python project-context `build_project_context`；CLI `wskill run-result` 与 `wskill project-context`。它们都被示例或测试实际使用。
 
 ## 6. 离线可移植验证
 
