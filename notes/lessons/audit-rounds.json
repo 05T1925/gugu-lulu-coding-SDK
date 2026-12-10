@@ -321,6 +321,15 @@
       "added": 0,
       "note": "可移植 Agent 开发套件：loom run-result v1 → wskill 校验/gate → JSON/Markdown 摘要；虚构示例与临时归档离线复演；工程凭据 edefeab",
       "kind": "engineering"
+    },
+    {
+      "round": 34,
+      "date": "2026-12-10",
+      "removed": [],
+      "restored": [],
+      "added": 0,
+      "note": "多仓多源研究与 project-context v1：63 个 Git 工作树结构化覆盖，5 源码深读+2 流程深读；两个虚构项目完成 context→contract→run-result→summary；工程凭据 356d106",
+      "kind": "engineering"
     }
   ]
 }
