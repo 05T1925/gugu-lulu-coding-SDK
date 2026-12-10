@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "task": {"id": "demo"},
+  "status": "success",
+  "commands": [],
+  "tests": {"collected": 0, "skipped": 0, "failed": 0},
+  "artifacts": [],
+  "verification": {"status": "unknown", "evidence": []},
+  "limitations": []
+}

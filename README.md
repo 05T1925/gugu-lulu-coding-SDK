@@ -7,6 +7,8 @@
 > 两轮真实任务试用（一次 Java 后端修 bug、一次 RN 前端验证）：库里有对应经验的分别占 89% 和 68%。用第一轮的任务画像测，开工时默认选中率从 22% 提到 67%，不限包时选出的无关规则从 7 条降到 4 条。
 >
 > 按场景查该读什么：[`docs/usage-index.md`](docs/usage-index.md)。
+>
+> 可运行跨语言闭环：[`docs/portable-agent-kit.md`](docs/portable-agent-kit.md)（loom 运行结果 → wskill 校验与门禁 → JSON/Markdown 交付摘要）。
 
 对 AI 编程的思考与整理总结：一套**不依赖特定环境**、个人项目也能直接用的 Skill、SDK 和文档。
 

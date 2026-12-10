@@ -17,4 +17,5 @@
 | 需要人工确认、阻断等待、审批 | Rule `human-in-the-loop` |
 | 把能力做成可复用包并控制上下文 | Skill `progressive-skill-disclosure` |
 | 要一份有出处的调研结论 | Skill `deep-research` |
+| 把 Agent 运行结果交给 wskill 校验并生成交付摘要 | Skill `portable-agent-delivery` |
 | 长期运行、自动响应外部事件的研发 Agent / 团队 Agent | 文档 `packages/agent-runtime/docs/long-running-dev-agent.md` |

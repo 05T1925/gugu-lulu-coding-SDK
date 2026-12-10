@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "runId": "local-run-003",
+  "task": {"id": "demo", "title": "验证虚构任务"},
+  "status": "success",
+  "commands": [{"command": "false", "exitCode": 1}],
+  "tests": {"collected": 0, "passed": 0, "skipped": 0, "failed": 0},
+  "artifacts": [],
+  "verification": {"status": "skipped", "evidence": []},
+  "limitations": ["命令失败后未继续验证"]
+}

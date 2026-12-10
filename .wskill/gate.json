@@ -5,13 +5,13 @@
       "name": "SDK 单测（当前 Python）",
       "kind": "unit",
       "command": "python3 -m unittest discover -s tests -t . -q",
-      "paths": ["wskill/**", "tests/**", "bin/**", "spec/**", "packages/**"]
+      "paths": ["wskill/**", "tests/**", "bin/**", "spec/**", "packages/**", "examples/portable-agent-demo/**"]
     },
     {
       "name": "SDK 单测（Python 3.9 兼容）",
       "kind": "unit",
       "command": "if [ -x /usr/bin/python3 ] && /usr/bin/python3 -c 'import sys; sys.exit(0 if sys.version_info[:2] == (3, 9) else 1)'; then /usr/bin/python3 -m unittest discover -s tests -t . -q; else echo '跳过：本机没有 Python 3.9'; fi",
-      "paths": ["wskill/**", "tests/**"]
+      "paths": ["wskill/**", "tests/**", "examples/portable-agent-demo/**"]
     },
     {
       "name": "运行时单测（Node）",
@@ -58,7 +58,7 @@
     }
   ],
   "unchecked": [
-    {"paths": ["*.md", "docs/**", "examples/**", ".gitignore", "LICENSE"], "why": "文档和示例由扫描和空白检查覆盖，不影响 SDK 运行"},
+    {"paths": ["*.md", "docs/**", "examples/**", "!examples/portable-agent-demo/**", ".gitignore", "LICENSE"], "why": "文档和示例由扫描和空白检查覆盖，不影响 SDK 运行；可移植示例由跨进程单测覆盖"},
     {"paths": [".githooks/**", ".wskill/**"], "why": "配置，由每次都跑的扫描和空白检查覆盖"},
     {"paths": ["runtime/examples/**", "runtime/AGENTS.md", "runtime/README.md", "runtime/package.json"], "why": "元文件和示例，由运行时单测和扫描覆盖"}
   ]

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "runId": "local-run-004",
+  "task": {"id": "demo", "title": "验证虚构任务"},
+  "status": "partial",
+  "commands": [{"command": "node --test example.test.mjs", "exitCode": 1}],
+  "tests": {"collected": 3, "passed": 2, "skipped": 0, "failed": 1},
+  "artifacts": [],
+  "verification": {"status": "verified", "evidence": [{"locator": "test/example.test.mjs"}]},
+  "limitations": ["有失败用例"]
+}

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "runId": "local-run-001",
+  "task": {"id": "demo", "title": "验证虚构任务"},
+  "status": "success",
+  "commands": [{"command": "node --test example.test.mjs", "exitCode": 0}],
+  "tests": {"collected": 3, "passed": 2, "skipped": 1, "failed": 0},
+  "artifacts": [{"path": "src/example.mjs", "note": "示例实现"}],
+  "verification": {
+    "status": "verified",
+    "evidence": [{"locator": "test/example.test.mjs", "note": "测试输出"}]
+  },
+  "limitations": ["未验证外部服务"]
+}

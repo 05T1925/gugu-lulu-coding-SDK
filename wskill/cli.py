@@ -28,6 +28,7 @@
     wskill lesson new|list|churn [--worktree] [--record]   经验卡片；churn 统计每轮删卡数与存量审计停止条件
     wskill fingerprint < plan.json / wskill redact < data  计划指纹、脱敏
     wskill claims [台账.json]          核对证据声明：层级（事实/意图/发现）、归属（本人/他人/外部参考）、独立性
+    wskill run-result <结果.json> [--markdown-out 文件]  校验 loom 运行结果并生成任务交付摘要
 """
 
 from __future__ import annotations
@@ -39,7 +40,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from wskill import (__version__, claims, config, delivery, evidence, flow, gate, infer, init, install, lessons,
-                    materials, projection, records, rules, scan)
+                    materials, projection, records, rules, runresult, scan)
 from wskill.common import Diagnostic, Report, emit, find_root, package_root, relpath
 
 ROOT_MARKERS = (".wskill", "packages", ".git")
@@ -848,6 +849,49 @@ def _lesson_churn(root: Path, folder: Path, args: argparse.Namespace) -> int:
     return 0 if report.ok else 1
 
 
+def cmd_run_result(args: argparse.Namespace) -> int:
+    """校验 loom/Node 运行结果；合法时输出 JSON 摘要并可选写 Markdown。"""
+    if args.path == "-":
+        raw = sys.stdin.read()
+        where = "stdin"
+    else:
+        source = Path(args.path)
+        if not source.is_file():
+            return _fail("run-result", "RUN_RESULT_FILE_MISSING", f"运行结果不存在：{args.path}", args.json, 2)
+        raw = source.read_text(encoding="utf-8")
+        where = args.path
+    try:
+        data = json.loads(raw)
+    except ValueError as error:
+        return _fail("run-result", "RUN_RESULT_INVALID_JSON", f"{where} 不是合法 JSON：{error}", args.json, 2)
+    report = Report("run-result")
+    report.extend(runresult.validate_result(data, where))
+    if report.ok and args.require == "verified" and not (
+            data["status"] == "success" and data["verification"]["status"] == "verified"):
+        report.diagnostics.append(Diagnostic(
+            where, "RUN_RESULT_NOT_VERIFIED",
+            "门禁要求 status=success 且 verification.status=verified；契约合法不等于任务已核验"))
+    payload: dict[str, Any]
+    if report.ok:
+        summary = runresult.build_summary(data)
+        report.data["summary"] = summary
+        report.data["resultHash"] = summary["resultHash"]
+        if args.markdown_out:
+            try:
+                Path(args.markdown_out).write_text(runresult.render_markdown(data), encoding="utf-8")
+            except OSError as error:
+                return _fail("run-result", "RUN_RESULT_SUMMARY_WRITE_FAILED",
+                             f"无法写 Markdown 摘要：{error}", args.json, 2)
+            report.data["markdownOut"] = args.markdown_out
+        payload = report.to_dict()
+        lines = runresult.render_markdown(data).splitlines()
+    else:
+        payload = report.to_dict()
+        lines = [item.render() for item in report.diagnostics]
+    emit(payload, args.json, lines)
+    return 0 if report.ok else 1
+
+
 def cmd_fingerprint(args: argparse.Namespace) -> int:
     print(evidence.plan_fingerprint(_read_stdin_json(required=True)))
     return 0
@@ -1060,6 +1104,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = add("fingerprint", "计算 stdin 里计划 JSON 的指纹")
     p.set_defaults(func=cmd_fingerprint)
+
+    p = add("run-result", "校验 schemaVersion=1 的 loom 运行结果，输出 JSON 与 Markdown 任务交付摘要")
+    p.add_argument("path", help="运行结果 JSON 文件；- 表示从 stdin 读")
+    p.add_argument("--require", choices=("verified",), help="额外要求 success + verified，供交付门禁使用")
+    p.add_argument("--markdown-out", help="校验通过后写 Markdown 交付摘要")
+    p.set_defaults(func=cmd_run_result)
 
     p = add("claims", "核对证据声明台账：证据层级、成果归属、独立性是否站得住（缺省从 stdin 读）")
     p.add_argument("path", nargs="?", help="台账 JSON 文件；缺省或 - 表示从 stdin 读")

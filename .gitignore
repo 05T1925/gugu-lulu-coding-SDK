@@ -9,6 +9,10 @@ AGENTS.local.md
 .wskill/*.local.json
 .wskill/fingerprint.json
 deliveries/
+examples/portable-agent-demo/run-result.json
+examples/portable-agent-demo/run-result.events.json
+examples/portable-agent-demo/delivery.md
+examples/portable-agent-demo/.wskill/*.local.json
 
 # wskill apply 生成的投影，按个人选择重新生成，不进 Git
 .agents/

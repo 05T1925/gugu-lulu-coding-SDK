@@ -22,6 +22,7 @@
 | `gate` | 按改动路径选检查并执行 |
 | `evidence` | plan / execute / resume、计划指纹、六态证据、脱敏 |
 | `claims` | 证据声明台账：层级（事实 / 意图 / 发现）、归属（本人 / 他人 / 外部参考）、独立性推导 |
+| `runresult` | 版本化 loom 运行结果校验、结果 hash、JSON / Markdown 交付摘要 |
 | `delivery` / `flow` | 交付记录；阶段状态机与决策账本 |
 | `records` | 交付、决策、门禁记录写在哪（别人的仓库里默认写到仓库外） |
 | `infer` / `signals` | 从 diff 反推任务画像；画像信号表 |
@@ -205,3 +206,16 @@ wskill claims notes/claims.json     # 缺省或 - 表示从 stdin 读
 - 证据不足一律是错误：待补的结论不登记进台账，只在文档里写「还缺什么」。反例用 `stance: counterexample` 照常登记，不参与支撑计数，也不会因为「没支持本人结论」被误报（但同样要可定位）。
 - **自动校验发生在哪一步**：`.wskill/gate.json` 里的「证据声明台账」检查（`kind: static`、不写 `paths`），所以 pre-commit 的 quick gate 与完整 `bin/wskill gate` 每次都会跑；台账文件缺失也算失败。纯本地，不联网、不查内部仓库。
 - **仍需人工审核**：证据内容是否真实、locator 指向的东西是否真支持这条结论、来源真伪、成果归属（谁写的、谁提交的）。程序只检查已经表达出来的证据关系，校验通过不等于经验内容为真。
+
+## run-result：loom → wskill 交付闭环
+
+```bash
+node examples/portable-agent-demo/run.mjs --output /tmp/run-result.json
+wskill run-result /tmp/run-result.json --require verified --markdown-out /tmp/delivery.md --json
+```
+
+- `schemaVersion=1` 记录 task、status、命令退出码、测试四类计数、产物、verification evidence 与人工限制。
+- 契约错误、失败冒充成功、failed 非零却 verified、skipped 计入 passed、空证据 verified、未知版本都返回非零。
+- `--require verified` 供门禁使用：格式合法但 partial/failed 也不能放行。
+- `runId + resultHash` 提供不依赖 Git 的运行标识与内容 hash；不替代工程 commit/MR。
+- 完整契约与 adapter 边界见 `packages/agent-runtime/skills/portable-agent-delivery/references/run-result.md`，可运行示例见 `docs/portable-agent-kit.md`。

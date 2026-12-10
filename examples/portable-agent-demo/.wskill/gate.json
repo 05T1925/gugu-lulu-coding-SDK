@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "checks": [
+    {
+      "name": "运行结果核验与交付摘要",
+      "kind": "static",
+      "command": "../../bin/wskill run-result run-result.json --require verified --markdown-out delivery.md"
+    }
+  ],
+  "unchecked": []
+}

@@ -33,6 +33,28 @@ export class EventLog<P = unknown> {
 export function toSseFrame(event: StoredEvent): string;
 export function parseSseStream(body: ReadableStream<Uint8Array>): AsyncGenerator<any>;
 
+/* ── portable run result ── */
+export const RUN_RESULT_SCHEMA_VERSION: 1;
+export interface RunResultCommand { command: string; exitCode: number }
+export interface RunResultTests { collected: number; passed: number; skipped: number; failed: number }
+export interface RunResult {
+  schemaVersion: 1;
+  runId: string;
+  task: { id: string; title: string };
+  status: 'success' | 'failed' | 'partial';
+  commands: RunResultCommand[];
+  tests: RunResultTests;
+  artifacts: Array<{ path: string; note?: string }>;
+  verification: {
+    status: 'verified' | 'failed' | 'skipped' | 'unknown';
+    evidence: Array<{ locator: string; note?: string }>;
+  };
+  limitations: string[];
+}
+export function createRunResult(args: { runId: string; task: { id: string; title: string } }): RunResult;
+export function finalizeRunResult(result: RunResult, parts?: Partial<Pick<RunResult,
+  'commands' | 'tests' | 'artifacts' | 'verification' | 'limitations'>>): RunResult;
+
 /* ── tools ── */
 export interface ToolContext { signal: AbortSignal; context?: Record<string, unknown> }
 export interface ToolResult { ok: boolean; isError: boolean; content: string; result?: unknown; errors?: ValidationError[] }
