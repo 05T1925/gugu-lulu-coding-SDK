@@ -330,6 +330,15 @@
       "added": 0,
       "note": "多仓多源研究与 project-context v1：63 个 Git 工作树结构化覆盖，5 源码深读+2 流程深读；两个虚构项目完成 context→contract→run-result→summary；工程凭据 356d106",
       "kind": "engineering"
+    },
+    {
+      "round": 35,
+      "date": "2026-12-16",
+      "removed": [],
+      "restored": [],
+      "added": 0,
+      "note": "多命令验收：修复只运行首项的误判；按授权逐项记录并保留未运行状态。三个异根示例已验证，工程凭据 906f710；无新增卡。",
+      "kind": "engineering"
     }
   ]
 }
