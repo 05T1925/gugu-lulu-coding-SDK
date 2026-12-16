@@ -1,5 +1,6 @@
 export { EventLog, toSseFrame, parseSseStream } from './core/events.mjs';
 export { RUN_RESULT_SCHEMA_VERSION, createRunResult, finalizeRunResult } from './core/run-result.mjs';
+export { runAcceptance } from './flow/acceptance.mjs';
 export { validate, assertValid, parseJsonLoose, formatSchemaInstruction } from './core/schema.mjs';
 export { defineTool, ToolRegistry } from './core/tools.mjs';
 export { mockProvider, openaiProvider, anthropicProvider } from './core/provider.mjs';

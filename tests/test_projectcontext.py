@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -30,7 +31,7 @@ class ProjectContextTest(unittest.TestCase):
         self.assertIn("python", data["inferred"]["languages"])
         self.assertNotIn("testCommands", data["unknown"])
         self.assertEqual(data["taskContract"]["acceptanceCommands"],
-                         ["python3 -m unittest discover -s tests -v"])
+                         ["python3 -m unittest discover -s tests -v", "python3 -m compileall -q src"])
 
     def test_node_example_infers_package_manager_without_turning_it_into_declaration(self):
         root = package_root() / "examples" / "project-context-node"
@@ -108,13 +109,56 @@ class ProjectContextTest(unittest.TestCase):
 
 
 class OfflineFlowTest(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node") and shutil.which("python3"), "需要 Node 和 Python")
+    def test_second_failure_reaches_the_real_delivery_gate(self):
+        repo = package_root()
+        runner = repo / "examples/portable-agent-demo/run-task.mjs"
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            root = out / "separate project"
+            write(root, "test_local.py", "import unittest\nclass Case(unittest.TestCase):\n    def test_ok(self): pass\n")
+            write(root, "fail.py", "raise SystemExit(7)\n")
+            commands = ["python3 -m unittest", "python3 fail.py"]
+            write(root, ".agent/task-contract.json", json.dumps({
+                "schemaVersion": 1, "goal": "确认两项验收", "scope": ["test_local.py", "fail.py"],
+                "acceptanceCommands": commands, "nonGoals": [], "humanApprovals": [], "forbiddenOperations": [],
+            }))
+            context, diags = projectcontext.build_project_context(root)
+            self.assertFalse(diags)
+            write(out, "context.json", json.dumps(context))
+            run = subprocess.run(["node", str(runner), "--context", "context.json", "--output", "run.json",
+                                  "--root", str(root), "--unittest", commands[0], "--check", commands[1]],
+                                 cwd=out, capture_output=True, text=True)
+            result = json.loads((out / "run.json").read_text(encoding="utf-8"))
+            self.assertEqual([c["exitCode"] for c in result["commands"]], [0, 7], result["verification"])
+            self.assertEqual(run.returncode, 1)
+            self.assertEqual(result["verification"]["status"], "failed")
+            write(out, ".wskill/gate.json", json.dumps({"version": 1, "checks": [{
+                "name": "acceptance", "kind": "static",
+                "command": "wskill run-result run.json --require verified",
+            }]}))
+            gate = subprocess.run([str(repo / "bin/wskill"), "gate", "--root", str(out), "--all"], cwd=out,
+                                  env=dict(os.environ, PATH=str(repo / "bin") + os.pathsep + os.environ["PATH"],
+                                           WSKILL_HOME=str(out / "home")), text=True, capture_output=True)
+            self.assertEqual(gate.returncode, 1, gate.stdout)
+            self.assertIn("RUN_RESULT_NOT_VERIFIED", gate.stdout)
+
     def test_python_and_node_context_to_run_result_to_summary(self):
         if not shutil.which("node"):
             self.skipTest("没有 Node，无法运行跨语言闭环")
         repo = package_root()
-        for name in ("project-context-python", "project-context-node"):
+        cases = {
+            "python": (["--unittest", "python3 -m unittest discover -s tests -v",
+                        "--check", "python3 -m compileall -q src"], (3, 2, 1)),
+            "node": (["--tap", "npm test", "--check", "npm run build"], (3, 2, 1)),
+            "mixed": (["--unittest", "python3 -m unittest", "--tap", "node --test --test-reporter=tap report.test.mjs"],
+                      (2, 2, 0)),
+        }
+        for name, (flags, expected) in cases.items():
             with self.subTest(project=name), tempfile.TemporaryDirectory() as folder:
-                root = repo / "examples" / name
+                root = Path(folder) / "external root"
+                shutil.copytree(repo / "examples" / ("project-context-" + name), root,
+                                ignore=shutil.ignore_patterns("dist", "node_modules", "__pycache__"))
                 context_path = Path(folder) / "project-context.json"
                 result_path = Path(folder) / "run-result.json"
                 summary_path = Path(folder) / "delivery.md"
@@ -126,7 +170,7 @@ class OfflineFlowTest(unittest.TestCase):
                 self.assertEqual(context.returncode, 0, context.stderr + context.stdout)
                 produced = subprocess.run(
                     ["node", "examples/portable-agent-demo/run-task.mjs",
-                     "--context", str(context_path), "--output", str(result_path)],
+                     "--context", str(context_path), "--output", str(result_path), "--root", str(root), *flags],
                     cwd=repo, capture_output=True, text=True, check=False,
                 )
                 self.assertEqual(produced.returncode, 0, produced.stderr + produced.stdout)
@@ -137,8 +181,12 @@ class OfflineFlowTest(unittest.TestCase):
                 )
                 self.assertEqual(checked.returncode, 0, checked.stderr + checked.stdout)
                 payload = json.loads(checked.stdout.strip().splitlines()[-1])
-                self.assertEqual(payload["summary"]["tests"],
-                                 {"collected": 3, "passed": 2, "skipped": 1, "failed": 0})
+                self.assertEqual(payload["summary"]["commands"],
+                                 [{"command": command, "exitCode": 0} for command in flags[1::2]])
+                self.assertEqual(payload["summary"]["tests"], dict(collected=expected[0], passed=expected[1],
+                                                                   skipped=expected[2], failed=0))
+                if name == "node":
+                    self.assertEqual((root / "dist/playlist.mjs").read_bytes(), (root / "src/playlist.mjs").read_bytes())
                 self.assertIn("## 未知与人工限制", summary_path.read_text(encoding="utf-8"))
 
 

@@ -211,8 +211,9 @@ wskill claims notes/claims.json     # 缺省或 - 表示从 stdin 读
 ## run-result：loom → wskill 交付闭环
 
 ```bash
-node examples/portable-agent-demo/run.mjs --output /tmp/run-result.json
-wskill run-result /tmp/run-result.json --require verified --markdown-out /tmp/delivery.md --json
+OUT=$(mktemp -d)
+node examples/portable-agent-demo/run.mjs --output "$OUT/run-result.json"
+bin/wskill run-result "$OUT/run-result.json" --require verified --markdown-out "$OUT/delivery.md" --json
 ```
 
 - `schemaVersion=1` 记录 task、status、命令退出码、测试四类计数、产物、verification evidence 与人工限制。
@@ -223,11 +224,36 @@ wskill run-result /tmp/run-result.json --require verified --markdown-out /tmp/de
 
 ## project-context：执行前的项目上下文与任务契约
 
-```bash
-wskill project-context examples/project-context-python --output /tmp/context.json --json
-node examples/portable-agent-demo/run-task.mjs --context /tmp/context.json --output /tmp/result.json
-wskill run-result /tmp/result.json --require verified --markdown-out /tmp/delivery.md
+从工具包根执行以下两个独立片段。前者只读；后者仅授权在虚构花坛项目内执行列出的单测与编译检查。使用普通项目时，先读 [接入步骤](portable-agent-kit.md)，不要把自动探测的列表当授权。
+
+```python
+from pathlib import Path
+from wskill.projectcontext import build_project_context
+
+context, errors = build_project_context(Path('examples/project-context-python'))
+assert not errors, errors
+print(context['taskContract']['goal'], context['unknown'])
 ```
+
+```sh
+OUT=$(mktemp -d)
+P="$OUT/garden"
+cp -R examples/project-context-python "$P"
+bin/wskill project-context "$P" --output "$OUT/context.json" --json
+node --input-type=module - "$OUT/context.json" "$P" <<'JS'
+import { readFileSync } from 'node:fs';
+import { runAcceptance } from './runtime/src/index.mjs';
+const context = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+const result = runAcceptance(context, { root: process.argv[3], checks: [
+  { kind: 'unittest', command: 'python3 -m unittest discover -s tests -v' },
+  { kind: 'check', command: 'python3 -m compileall -q src' },
+] });
+console.log(result.steps, result.verification);
+if (result.verification !== 'verified') process.exitCode = 1;
+JS
+```
+
+`runAcceptance(context, {root, checks, continueOnFailure?})` 是同步本地 SDK，返回 `steps`（零基序号、原命令、类型、状态、原因、真实退出码或 null、计数或 null）、`tests`、`verification`、`reason`。只执行受信任、有限时长的前台命令。无沙箱、无自动重试，不用于常驻服务。读取方用 `verification` 判断，不用最后一个进程的退出码。汇总为 v1 的入口及完整示例见 [使用手册](portable-agent-kit.md)。
 
 - `schemaVersion=1` 分开 detected、declared、inferred、unknown、overrides 和有效 taskContract。
 - 找不到测试命令、指令优先级或契约字段时保持 unknown；人工覆盖必须有 reason/source，且不冒充项目声明。

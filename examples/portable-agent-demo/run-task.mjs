@@ -1,85 +1,62 @@
-import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { basename, dirname, resolve } from 'node:path';
-import { EventLog, createRunResult, finalizeRunResult, phase, runFlow, script } from '../../runtime/src/index.mjs';
+import { createHash, randomUUID } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, dirname, relative, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { createRunResult, EventLog, finalizeRunResult, runAcceptance, runFlow, script } from '../../runtime/src/index.mjs';
 
-const args = process.argv.slice(2);
-function option(name) {
-  const index = args.indexOf(name);
-  if (index < 0 || !args[index + 1]) throw new Error(`${name} 是必填参数`);
-  return resolve(args[index + 1]);
-}
-const contextPath = option('--context');
-const outputPath = option('--output');
-const context = JSON.parse(readFileSync(contextPath, 'utf8'));
-const command = context.taskContract.acceptanceCommands[0];
-if (!command) throw new Error('任务契约没有验收命令；保持 unknown，不自动猜测试命令');
-const projectRoot = context.projectRoot;
-const runId = `context-${process.pid}`;
-const events = new EventLog(runId);
-const eventsPath = resolve(dirname(outputPath), `${basename(outputPath, '.json')}.events.json`);
-
-let execution;
-await runFlow(async () => {
-  phase('execute-reviewed-contract');
-  execution = await script('acceptance-command', async () => spawnSync(command, {
-    cwd: projectRoot, shell: true, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1' },
-  }));
-  phase('collect-result');
-}, { onEvent: (type, payload) => events.append(type, payload) });
-
-const output = `${execution.stdout}\n${execution.stderr}`;
-const exitCode = execution.status ?? 1;
-function tap(names) {
-  for (const name of names) {
-    const match = output.match(new RegExp(`^# ${name} (\\d+)$`, 'm'));
-    if (match) return Number(match[1]);
+async function main() {
+  const kinds = ['unittest', 'tap', 'check', 'skip-optional'];
+  const { values, tokens } = parseArgs({ tokens: true, options: {
+    context: { type: 'string' }, root: { type: 'string' }, output: { type: 'string' },
+    'continue-on-failure': { type: 'boolean' },
+    ...Object.fromEntries(kinds.map(k => [k, { type: 'string', multiple: true }])),
+  } });
+  if (!values.context || !values.output) throw new Error('需要 --context 和 --output');
+  const context = JSON.parse(readFileSync(values.context, 'utf8'));
+  const output = resolve(values.output);
+  const eventsPath = resolve(dirname(output), `${basename(output, '.json')}.events.json`);
+  if (existsSync(output) || existsSync(eventsPath)) throw new Error('结果路径已占用；每次运行请用新路径');
+  const checks = tokens.filter(t => t.kind === 'option' && kinds.includes(t.name))
+    .map(t => ({ kind: t.name, command: t.value }));
+  const runId = randomUUID();
+  const events = new EventLog(runId);
+  const batch = await runFlow(() => script('acceptance', () => runAcceptance(context, {
+    root: values.root, checks, continueOnFailure: values['continue-on-failure'],
+  })), { onEvent: (type, data) => events.append(type, data) });
+  const commands = [];
+  const limitations = (context.unknown ?? []).map(key => `上下文未知：${key}`);
+  const evidence = [{ locator: relative(dirname(output), resolve(values.context)), note: '任务契约' }];
+  for (const step of batch.steps) {
+    const event = events.append('acceptance_step', step);
+    const detail = `#${step.index + 1} ${step.status} (${step.reason}) ${step.command}`;
+    if (Number.isInteger(step.exitCode)) {
+      commands.push({ command: step.command, exitCode: step.exitCode });
+      evidence.push({ locator: `${basename(eventsPath)}#${event.seq}`, note: detail });
+    }
+    if (step.status !== 'passed') limitations.push(detail);
   }
-  return null;
+  events.append('verification_finished', { status: batch.verification, reason: batch.reason });
+  const write = (path, data) => writeFileSync(path, JSON.stringify(data, null, 2) + '\n', { flag: 'wx' });
+  write(eventsPath, events.toJSON());
+  if (!commands.length) {
+    // v1 requires at least one actual exit. A pending plan is not an executed run.
+    console.log(JSON.stringify(batch));
+    return 2;
+  }
+  const id = createHash('sha256').update(JSON.stringify(context.taskContract)).digest('hex');
+  const result = finalizeRunResult(createRunResult({ runId, task: { id, title: context.taskContract.goal } }), {
+    commands, tests: batch.tests, artifacts: [{ path: basename(eventsPath), note: '按计划顺序的逐项结果' }],
+    verification: { status: batch.verification, evidence },
+    limitations: [...limitations, '仅核验本次授权项，未验证外部环境。'],
+  });
+  write(output, result);
+  console.log(JSON.stringify(result));
+  return result.status === 'success' ? 0 : 1;
 }
-let tests;
-if (output.includes('TAP version')) {
-  tests = {
-    collected: tap(['tests']), passed: tap(['pass']),
-    skipped: tap(['skipped', 'skip']), failed: tap(['fail']),
-  };
-} else {
-  const collected = Number(output.match(/Ran (\d+) tests?/)?.[1] ?? 0);
-  const skipped = Number(output.match(/skipped=(\d+)/)?.[1] ?? 0);
-  const failures = Number(output.match(/failures=(\d+)/)?.[1] ?? 0);
-  const errors = Number(output.match(/errors=(\d+)/)?.[1] ?? 0);
-  const failed = failures + errors;
-  tests = { collected, passed: collected - skipped - failed, skipped, failed };
+
+try {
+  process.exitCode = await main();
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 2;
 }
-if (tests.collected === 0) throw new Error('验收命令没有产生可识别的测试计数，不能声明 verified');
-events.append('command_finished', { command, exitCode });
-events.append('tests_collected', tests);
-const verified = exitCode === 0 && tests.failed === 0;
-const verification = {
-  status: verified ? 'verified' : 'failed',
-  evidence: [
-    { locator: basename(contextPath), note: '项目上下文与人工任务契约' },
-    { locator: basename(eventsPath), note: 'loom 事件与命令输出计数' },
-  ],
-};
-events.append('verification_finished', { status: verification.status });
-const limitations = [
-  ...context.taskContract.humanApprovals,
-  ...context.unknown.map((item) => `项目上下文未知：${item}`),
-  '只执行已审查契约中的验收命令；未验证外部系统',
-];
-const language = context.inferred.languages[0] ?? 'unknown';
-const result = finalizeRunResult(createRunResult({
-  runId,
-  task: { id: `context-${language}`, title: context.taskContract.goal },
-}), {
-  commands: [{ command, exitCode }], tests,
-  artifacts: [
-    { path: basename(contextPath), note: 'project-context v1' },
-    { path: basename(eventsPath), note: '结构化事件' },
-  ],
-  verification, limitations,
-});
-writeFileSync(eventsPath, `${JSON.stringify(events.toJSON(), null, 2)}\n`);
-writeFileSync(outputPath, `${JSON.stringify(result, null, 2)}\n`);
-console.log(JSON.stringify(result, null, 2));

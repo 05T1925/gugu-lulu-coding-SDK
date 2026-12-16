@@ -195,8 +195,14 @@ def render_markdown(data: dict[str, Any]) -> str:
         f"- 测试：collected {tests['collected']} / passed {tests['passed']} / "
         f"skipped {tests['skipped']} / failed {tests['failed']}",
     ]
+    for item in summary["commands"]:
+        lines.append(f"- `{item['command']}` → exit {item['exitCode']}")
+    if not tests["collected"]:
+        lines.append("- 没有可报告的测试计数；命令成功不代表测试通过。")
     if verification["evidence"]:
-        lines.append("- 证据定位：" + "；".join(item["locator"] for item in verification["evidence"]))
+        for item in verification["evidence"]:
+            note = f"：{item['note']}" if item.get("note") else ""
+            lines.append(f"- 证据定位：{item['locator']}{note}")
     else:
         lines.append("- 证据定位：无")
     lines.extend(["", "## 跳过", ""])

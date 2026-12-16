@@ -8,7 +8,8 @@
 >
 > 按场景查该读什么：[`docs/usage-index.md`](docs/usage-index.md)。
 >
-> 可运行跨语言闭环：[`docs/portable-agent-kit.md`](docs/portable-agent-kit.md)（loom 运行结果 → wskill 校验与门禁 → JSON/Markdown 交付摘要）。
+> **第一次接手个人项目？** [从项目外只读接入](docs/portable-agent-kit.md)，再按任务授权逐条验收。Python 3.9+、Node 22（示例实测），示例构建另需 npm，不安装第三方包。
+> 先用 `project-harness` 定位入口，`write-plan` 拆验收，`portable-agent-delivery` 跑完必需项再交付。只想接入代码，直接看 [SDK 调用](docs/sdk.md#project-context执行前的项目上下文与任务契约)。
 
 对 AI 编程的思考与整理总结：一套**不依赖特定环境**、个人项目也能直接用的 Skill、SDK 和文档。
 

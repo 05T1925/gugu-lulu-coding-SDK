@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "goal": "验证虚构播放列表时长",
-  "scope": ["src/playlist.mjs", "test/playlist.test.mjs"],
+  "scope": ["src/playlist.mjs", "test/playlist.test.mjs", "build.mjs", "dist/playlist.mjs"],
   "nonGoals": ["网络访问", "真实播放器联调"],
-  "acceptanceCommands": ["npm test"],
-  "forbiddenOperations": ["network", "dependency-install"],
-  "humanApprovals": ["任何外部写入都需要人工确认"]
+  "acceptanceCommands": ["npm test", "npm run build"],
+  "forbiddenOperations": ["network", "dependency-install", "external-write"],
+  "humanApprovals": []
 }

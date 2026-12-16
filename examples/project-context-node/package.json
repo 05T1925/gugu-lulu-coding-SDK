@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test --test-reporter=tap test/*.test.mjs"
+    "test": "node --test --test-reporter=tap test/*.test.mjs",
+    "build": "node build.mjs"
   },
   "dependencies": {}
 }

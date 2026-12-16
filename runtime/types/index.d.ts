@@ -55,6 +55,18 @@ export function createRunResult(args: { runId: string; task: { id: string; title
 export function finalizeRunResult(result: RunResult, parts?: Partial<Pick<RunResult,
   'commands' | 'tests' | 'artifacts' | 'verification' | 'limitations'>>): RunResult;
 
+export function runAcceptance(context: {
+  schemaVersion: 1; projectRoot: string;
+  taskContract: { schemaVersion: 1; goal: string | null; scope: string[]; acceptanceCommands: string[];
+    forbiddenOperations: string[]; humanApprovals: string[]; unknown?: string[] };
+  declared?: { taskContract?: { humanApprovals?: string[] } | null };
+}, options?: { root?: string; checks?: Array<{ command: string; kind: 'check' | 'tap' | 'unittest' | 'skip-optional' }>;
+  continueOnFailure?: boolean }): {
+  steps: Array<{ index: number; command: string; kind: string | null; exitCode: number | null;
+    tests: RunResultTests | null; status: 'passed' | 'failed' | 'skipped' | 'not_run' | 'unknown'; reason: string }>;
+  verification: RunResult['verification']['status']; tests: RunResultTests; reason: string | null;
+};
+
 /* ── tools ── */
 export interface ToolContext { signal: AbortSignal; context?: Record<string, unknown> }
 export interface ToolResult { ok: boolean; isError: boolean; content: string; result?: unknown; errors?: ValidationError[] }

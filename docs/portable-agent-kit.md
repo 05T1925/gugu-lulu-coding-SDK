@@ -1,150 +1,77 @@
-# 可移植 Agent 开发套件：来源、边界与端到端 MVP
+# 从陌生项目到可复核的本地交付
 
-本文服务一条可运行链路：loom/Node 产生版本化运行结果 → wskill/Python 校验并要求核验 → gate 执行 → 输出 JSON 与 Markdown 摘要。完整字段契约见 `packages/agent-runtime/skills/portable-agent-delivery/references/run-result.md`。
+想知道“这次改动验了什么，还有什么没验”，先建立任务范围，再收集每项结果。`wskill` 只读发现项目、核对交付结果；`loom` 运行已授权的命令；Skill 告诉 Agent 何时问人、何时停。它不是审批平台、隔离环境或自动发布工具。
 
-## 1. 来源清单（第 33 轮基线，已被第 34 轮覆盖更新）
+## 1. 在项目外接入
 
-“可访问”只表示入口存在或命令可用，不表示已读完。只有 P1 在本轮深读；G1/G2 是既往公开源码阅读，本轮没有重新检索。业务仓仅盘点入口，未读取代码、文档或配置。
+需要 POSIX shell、Python 3.9+、Node（示例验证使用 22），播放列表示例另需 npm；无需模型账号或第三方依赖安装。使用解压后的工具包或已检出的仓库，从工具包根开始。下面先复制一个虚构项目，工具包和项目可以放在不同目录。真实项目将 `P` 指向自己的目录，跳过复制；未经授权只执行发现步骤。
 
-| 来源 | 可访问性与阅读深度 | 发现的工程能力 | 层级 | 可抽象原则 | 必须脱敏内容 |
-|---|---|---|---|---|---|
-| P1 本个人 SDK 仓 | 可访问；**本轮深读** wskill、loom、gate、claims、Skill 约定 | 规则发现、事件日志、编排、证据、门禁、CLI | 事实层 + 意图层 | 边界校验、运行与过程分层、证据驱动交付 | 经验材料中的内部来源描述不进核心 |
-| P2 个人 Agent 实验仓 | 可访问；仅盘点 | 未核实 | 发现层 | 本轮不抽象 | 不复制其实现与提示词 |
-| P3 个人工具仓 | 可访问；仅盘点 | 未核实 | 发现层 | 本轮不抽象 | 不复制配置与账号相关内容 |
-| P4/P5 个人作品仓及备份 | 可访问；仅盘点 | 未核实 | 发现层 | 本轮不抽象 | 不复制私有素材与生成物 |
-| P6 个人小工具仓 | 可访问；仅盘点 | 未核实 | 发现层 | 本轮不抽象 | 不复制个人信息 |
-| R1/R2/R3 三个本地参考目录 | 目录可访问；仅盘点 | 未核实 | 发现层 | 本轮不抽象 | 不复制参考代码与目录结构 |
-| D1 本地非 Git 文档集合 | 可访问；仅盘点 | 未核实 | 发现层 | 本轮不抽象 | 不复制文档原文 |
-| B1/B2 两个服务端/Agent 仓 | 本地入口存在；未读 | 既往仅用于抽象超限处理与读写契约 | 既往事实层；本轮未复核 | 写入与读取规则要一致 | 仓名、代码、接口、路径、流程均不进入产物 |
-| B3 Agent harness 仓 | 本地入口存在；未读 | 未核实 | 发现层 | 本轮不抽象 | 同上 |
-| B4/B5 评测仓与学习检出 | 本地入口存在；未读 | 未核实 | 发现层 | 本轮不抽象 | 评测数据、脚本、业务语义 |
-| B6/B7 RN 仓及 worktree | 本地入口存在；未读 | 未核实 | 发现层 | 本轮不抽象 | 代码、配置、发布流程 |
-| B8/B9 Android 仓及 worktree | 本地入口存在；未读 | 未核实 | 发现层 | 本轮不抽象 | 代码、构建配置 |
-| B10/B11 iOS 仓及 worktree | 本地入口存在；未读 | 未核实 | 发现层 | 本轮不抽象 | 代码、构建配置 |
-| B12 构建工具仓 | 本地入口存在；未读 | 未核实 | 发现层 | 本轮不抽象 | 工具地址、凭证、内部命令 |
-| B13/B14/B15 多仓工作台及两个任务检出 | 本地入口存在；未读 | 既往仅抽象规则发现与交付纪律 | 既往事实/意图层；本轮未复核 | 规则按任务发现，记录不污染业务树 | 仓名、平台名、流程名、团队配置 |
-| K1 资料库搜索 | 可检索；查询 0 命中；未深读文档 | 无新增 | 发现层 | 无 | 文档标题、链接、原文 |
-| K2 知识库 | 不可访问：`exchange_failed` | 无 | 不可用 | 不重试、不臆测 | 同上 |
-| K3 云文档 | 不可访问：`exchange_failed` | 无 | 不可用 | 同上 | 同上 |
-| K4 云网盘 | 不可访问：`exchange_failed` | 无 | 不可用 | 同上 | 同上 |
-| K5 会议记录 | 不可访问：`exchange_failed` | 无 | 不可用 | 同上 | 同上 |
-| S1 内部代码搜索平台 | CLI 不存在；未尝试 Web，未重试 | 无 | 不可用/发现层 | 发现层不能替代源码证据 | 平台名、地址、查询与截图不进核心 |
-| G1 开源推理服务 | 公开仓可访问；既往深读，本轮未重查 | 超限默认拒绝、显式裁剪 | 外部参考/意图层 | 失败语义要显式，截断不是统一答案 | 只引用公开 permalink，不带内部语境 |
-| G2 开源评测框架 | 公开仓可访问；既往深读，本轮未重查 | 召回与精确分指标 | 外部参考/意图层 | 计数口径分离，未知不冒充通过 | 同上 |
-| W1 浏览器账号 | 用户授权可用；本轮未使用 | 无 | 发现层 | 需要公开资料时才使用 | 登录态、Cookie、账号永不进产物 |
-
-### 第 34 轮覆盖更新
-
-第 34 轮把参考目录内嵌工作树也纳入：共 **63 个 Git 工作树，全部可访问并有固定 HEAD**；关键源码深读 5、流程深读 2、结构阅读 56。P1–P6、B1–B15 与 R1–R3 内 42 个嵌套工作树全部覆盖，D1 仅作发现层。逐仓路径、HEAD、模块与来源映射保存在本机私有状态区，不进入公开仓。
-
-知识平台执行两组精准查询：资料库均 0 命中，知识库/云文档/网盘/会议来源均返回 `exchange_failed`，采用文档 0；内部代码搜索 CLI 不存在，未重试。公开校准深读三个固定 revision：
-
-- Codex `0f2f1d2c848b00d98373915bbeed986f4df56438`：本地覆盖优先、默认回退及错误恢复测试。
-- Gemini CLI `35ffa2f5c33482848418bda71b8e3585b93d2d6b`：分层记忆发现、文件身份去重和异常路径测试。
-- spec-kit `27e16416ee39fe55ab38310044b47a137490c47b`：独立验收场景、显式 NEEDS CLARIFICATION 和任务范围。
-
-三个公开参考分别为 Apache-2.0、Apache-2.0、MIT；公开产物只保留抽象原则和自写实现。
-
-**五条共性**：① 指令分层且本地覆盖要有明确顺序；② 项目声明的命令优先，未知不猜；③ 本地验证、真实外部执行与发布状态分开；④ 失败、跳过、未知必须显式；⑤ 契约、实现、验证和交付记录需要同一事实源。
-
-**三条分歧**：① 根/模块/本地/宿主指令优先级没有统一顺序；② 测试入口有统一脚本与语言原生命令两类；③ 长任务恢复从内存 checkpoint 到持久化事件差异很大，v1 不抹平。
-
-**三条不适用**：内部部署/评审/交付平台流程不进核心；README 或目录中的规划不能当实现；不得按语言猜测试命令，也不得在上下文扫描时执行项目脚本。
-
-## 2. 能力矩阵
-
-| 一般能力 | 具体依据 | 独立来源数 | 反例与边界 | 状态 | 落点 |
-|---|---|---:|---|---|---|
-| 指令发现、分层与本地覆盖 | 多个项目的根/模块指令、公开 CLI 覆盖与回退测试 | 5 | 不同宿主优先级冲突时保持 unknown | stable | 核心 detected/declared + Skill |
-| 技术栈、依赖与测试入口识别 | 清单、lockfile、测试配置、显式 NEEDS CLARIFICATION | 6 | README 规划不是实现；无声明命令不猜 | stable（探测）/experimental（命令推断） | 核心 |
-| 目标、范围、非目标、验收与禁止事项 | 任务模板、验收场景、显式外部执行开关 | 4 | 未填写字段保持 unknown，不自动补测试 | stable | 核心 task-contract |
-| 验证状态、失败分类与人工限制 | gate、run-result、合成/真实验收分离 | 4 | skipped 不是 passed；合法契约不等于已核验 | stable | 核心 run-result + gate |
-| 长任务恢复、事件与交接 | 事件日志、checkpoint、显式运行记录 | 3 | v1 不统一内存与持久化恢复语义 | experimental | Skill；不做完整恢复框架 |
-| Skill 发现、加载与使用 | 物料投影、区域路由、公开 CLI 记忆发现 | 5 | 不宣称兼容所有 Agent/IDE | stable | Skill |
-| 本地运行 ID 与结果 hash | 本仓运行结果与内容 hash | 1 | 不替代代码评审、MR 或合入状态 | experimental | 核心 run-result |
-
-## 3. 产品边界
-
-| 层 | 负责 | 不负责 |
-|---|---|---|
-| wskill | 配置、规则/证据模型、运行结果校验、gate、交付摘要 | 执行 Agent 主循环、判断业务语义 |
-| loom | 执行、结构化事件、命令/测试采集、生成 run-result | 读取 wskill 内部实现、决定门禁放行 |
-| Skill | 引导“上下文→计划→执行→验证→交付” | 绑定内部平台、替代项目规范 |
-
-核心只有本地文件、CLI 和 JSON。内部平台能力若未来需要，只能做 producer/locator/gate/ledger adapter，不进入默认依赖或示例。
-
-## 4. quickstart
-
-从仓库根运行：
-
-```bash
-node examples/portable-agent-demo/run.mjs \
-  --output examples/portable-agent-demo/run-result.json
-bin/wskill run-result examples/portable-agent-demo/run-result.json \
-  --require verified \
-  --markdown-out examples/portable-agent-demo/delivery.md --json
-bin/wskill gate --root examples/portable-agent-demo --all
+```sh
+KIT="$PWD"
+OUT=$(mktemp -d)
+P="$OUT/my playlist"
+cp -R examples/project-context-node "$P"
+"$KIT/bin/wskill" search --ignore-include portable-agent-delivery
+"$KIT/bin/wskill" project-context "$P" --output "$OUT/context.json" --json
 ```
 
-第一条命令由 loom 执行虚构测试并写 `run-result.json` 与结构化事件；第二条由 wskill 校验并写 JSON/Markdown 摘要；第三条通过示例项目自己的 `.wskill/gate.json` 再执行同一校验，作为交付门禁。
+**让 Agent 发现流程。** 也可按名称搜索 `project-harness`、`write-plan`。打开返回路径的 `SKILL.md`，按需加载它的 references。`--ignore-include` 包含未启用项，找到不等于已安装。无需修改工具包或让宿主全局安装。只读接手时可直接要求：“按 project-harness 找到空列表的消费者和回归断言，列出未知，先不执行。”
 
-第 34 轮上游闭环多了 project-context 与任务契约，run-result v1 不变：
+**写项目约定。** 根 `AGENTS.md` 写权威入口、允许修改的目录、不可触碰的生成物、模块规则优先级。用 `.agent/task-contract.json` 描述这次任务，六项见 [项目契约](../packages/agent-runtime/skills/portable-agent-delivery/references/project-context.md)。可通过项目根内其他文件和 `--contract`、`--overrides` 替换，保留覆盖理由与来源。原声明、有效契约和启动授权不是同一件事。上下文含本机路径，仅留本地。
 
-```bash
-TMP=$(mktemp -d)
-for PROJECT in project-context-python project-context-node; do
-  bin/wskill project-context "examples/$PROJECT" \
-    --output "$TMP/$PROJECT.context.json" --json
-  node examples/portable-agent-demo/run-task.mjs \
-    --context "$TMP/$PROJECT.context.json" \
-    --output "$TMP/$PROJECT.result.json"
-  bin/wskill run-result "$TMP/$PROJECT.result.json" \
-    --require verified --markdown-out "$TMP/$PROJECT.md" --json
-done
+**先做计划。** 此例的目标是空列表显示零。① 从 `src/playlist.mjs` 到 `test/playlist.test.mjs`，验证空列表与累加；未定义的转场单独记跳过。② 仅在①通过后构建，读取 `dist/playlist.mjs` 核对导出。禁止联网、安装和发布。其他项目需重新核对脚本、生命周期钩子、目标目录、依赖及审批；未知的关键约束先问人。
+
+## 2. 执行明确授权的命令
+
+以下仅授权上述虚构副本。独立传入 `--root` 及与任务契约完全同序的每一项，不能把扫描结果自动转成授权。使用刚生成的上下文和新输出目录。运行项目脚本与从终端直接执行具有相同权限；只在受信目录内使用。不要把秘密放入命令参数。
+
+```sh
+node "$KIT/examples/portable-agent-demo/run-task.mjs" --context "$OUT/context.json" --root "$P" --output "$OUT/result.json" --tap 'npm test' --check 'npm run build'
+"$KIT/bin/wskill" run-result "$OUT/result.json" --markdown-out "$OUT/delivery.md" --json
+"$KIT/bin/wskill" run-result "$OUT/result.json" --require verified --json
 ```
 
-完整 project-context/task-contract 契约见 `packages/agent-runtime/skills/portable-agent-delivery/references/project-context.md`。
+预期：测试 3 收集、2 通过、1 跳过；构建退出 0，未增加测试计数。事件是逐条事实，Markdown 是展示，最后一条命令才要求交付通过。若第一步返回 1，仍可生成失败摘要；返回 2 时先检查本次是否生成结果，绝不要复用旧文件。
 
-## 5. CLI / SDK 示例
+| 参数 | 适用与停止条件 |
+|---|---|
+| `--unittest` / `--tap` | 一条命令对应一份标准测试汇总；统计不可靠时 unknown，全跳过不是通过 |
+| `--check` | 构建、编译、静态检查，只认进程退出码；不要把测试降格为普通检查 |
+| `--skip-optional` | 按原位置写出获准豁免的可选命令；记录 skipped，不运行，不顶替必需项 |
+| `--continue-on-failure` | 仅在后续项不依赖失败产物时启用；失败仍然保留 |
 
-```js
-import { createRunResult, finalizeRunResult } from './runtime/src/index.mjs';
-const result = createRunResult({ runId: 'local-1', task: { id: 'demo', title: '虚构任务' } });
-const final = finalizeRunResult(result, {
-  commands: [{ command: 'node --test demo.test.mjs', exitCode: 0 }],
-  tests: { collected: 1, passed: 1, skipped: 0, failed: 0 },
-  verification: { status: 'verified', evidence: [{ locator: 'demo.test.mjs' }] },
-  limitations: ['未验证外部服务'],
-});
-```
+命令直接拆成程序与简单参数，不经过 shell。路径含空格的项目用引号传 `--root`；重定向、通配符、带空格参数等应换成已审阅的项目脚本入口。SDK 和调用脚本都不是沙箱，不解析自然语言禁区。前台同步运行，无后台任务恢复；仅对有界命令使用。
 
-```python
-from wskill.runresult import render_markdown, validate_result
-errors = validate_result(data)
-if not errors:
-    markdown = render_markdown(data)
-```
+## 3. 另外两种接法
 
-实际新增公共接口：Node `RUN_RESULT_SCHEMA_VERSION/createRunResult/finalizeRunResult`；Python run-result `validate_result/result_hash/build_summary/render_markdown`；Python project-context `build_project_context`；CLI `wskill run-result` 与 `wskill project-context`。它们都被示例或测试实际使用。
+- 纯 Python 项目：见 [Python 上下文与 Node SDK](sdk.md#project-context执行前的项目上下文与任务契约)。复用 `examples/project-context-python`，先单测，后语法编译；不证明类型或运行时正确性。
+- 跨语言项目：见 [完整虚构示例](../packages/agent-runtime/skills/portable-agent-delivery/SKILL.md)。先验证整分钟，再由 Node 调用真实 Python 生产者，确认 61 秒显示为 2 分钟。不能用两套互不通信的 mock 代替。
+- 仅消费结果：已有 CI 可以把上一节最后一条作为检查项；只对已审查的本地配置使用 `gate`。其他运行器按 [run-result v1](../packages/agent-runtime/skills/portable-agent-delivery/references/run-result.md) 输出。其他测试格式由生产方 adapter 负责解释，不猜测未知输出。消费者按 `runId` 和事件序号复核，`resultHash` 只标识结果内容，不代表代码版本、证据真实性或上线。
 
-## 6. 离线可移植验证
+## 4. 故障判读
 
-提交后可用只含公开产物的归档验证，不需要业务仓、内网或本机凭证：
+| 观察 | 下一步 |
+|---|---|
+| `not_authorized` / `root_mismatch` | 逐条对比顺序、目录及覆盖，重新取得授权；不自动改列表 |
+| `approval_pending` / `unknown_constraints` / `missing_scope` | 停止，交给任务负责人。审批文字不是批准凭据，不用覆盖文件清空它 |
+| `missing_commands` / `unsupported_argv` | 回到项目维护者确认脚本入口，不能按语言补默认命令 |
+| `ENOENT` / `no_reliable_counts` | 检查运行时、工作目录及报告格式；未核实前不能归因代码回归 |
+| `prior_incomplete` / `RUN_RESULT_NOT_VERIFIED` | 从第一项未满足条件的事件查起，区分非零、全跳过、未执行和采集异常；只重读已有结果，不盲目重放 |
+| 结果路径已占用 | 为新运行换全新路径，旧结果保留作对照 |
 
-```bash
-TMP=$(mktemp -d)
-git archive HEAD | tar -x -C "$TMP"
-mkdir -p "$TMP/home"
-cd "$TMP"
-env -i PATH="$PATH" HOME="$TMP/home" \
-  node examples/portable-agent-demo/run.mjs \
-  --output examples/portable-agent-demo/run-result.json
-env -i PATH="$PATH" HOME="$TMP/home" \
-  bin/wskill gate --root examples/portable-agent-demo --all
-```
+## 5. Agent 决策速查
 
-## 7. engineering 台账的循环依赖
+这些是使用条件，不是宿主兼容承诺。stable 仅指已在本地示例和相反用例核对的操作；experimental 需要额外项目验证。详细研究和项目映射不随产品分发。
 
-当前 `lesson churn --record --round-kind engineering` 要求已有 MR 号或 commit hash；若台账又要进入同一个工程提交，就产生“先有 hash 还是先有提交”的循环。本轮保持兼容：工程改动先提交，收尾提交再登记该工程 hash，不把台账提交本身冒充工程产出。
-
-run-result 已提供一般的 `runId + resultHash`，可证明一次本地运行及其内容边界。未来若让台账接受这类凭据，需要版本化迁移：旧 `commit/MR` 继续有效，新凭据必须能解析到保留的运行结果，且工程代码仍要有可追溯版本。**本轮未改台账模型，未用运行 ID 替代工程 commit。**
+| 场景 | 常见误判与原因 | 实际动作和复核 | 边界与落点 |
+|---|---|---|---|
+| Context | 清单存在被当作可运行 | 只跟目标入口、状态所有者及一个失败断言；区分发现、声明、推断和未知 | 冲突不自定顺序；接手 Skill，stable |
+| Specification | 需求把假设当要求 | 写独立预期、禁区、依赖，用反例核对范围 | 核心歧义先问；计划 Skill，stable |
+| Execution | 从项目读到脚本就运行 | 核对整批根与命令，改末项也应零派发 | 不提供权限隔离；SDK，stable |
+| Verification | 首项成功掩盖后项失败 | 按计划逐项对照事件，保留未运行项和原退出码 | 不合并异口径统计；SDK，stable |
+| Review | 只查定义漏掉旧回调 | 正反查调用者，模拟取消后迟到结果 | 不能替代真机验证；参考，experimental |
+| Memory | 展示摘要丢了待办，误以为已完成 | 保留待决身份和记录引用，恢复时核对未决集合 | 无安全切点不裁；参考，experimental |
+| Runtime | 把执行尝试与提交响应混计 | 拆开预算口径，用一次失败再成功核对计数 | 不移植固定阈值；参考，experimental |
+| Delivery | 报告生成成功被当成交付通过 | 从同一结果重建报告，再独立要求 verified | 不重放命令，不作外部验收；SDK，stable |
+| Evaluation | 对照输入变化却判回归 | 固定输入和环境，比对失败集合，分离评测器异常 | 连续会话需单列；参考，experimental |
+| Portability | 开发机默认配置掩盖路径依赖 | 临时 HOME、异根副本运行并读取产物 | 清空环境不等于断网；示例，stable |

@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "goal": "核对 Python 生成的阅读时长是否能由 Node 正确显示",
+  "scope": ["minutes.py", "test_minutes.py", "report.test.mjs"],
+  "nonGoals": ["联网", "分发"],
+  "acceptanceCommands": ["python3 -m unittest", "node --test --test-reporter=tap report.test.mjs"],
+  "forbiddenOperations": ["network", "dependency-install", "external-write"],
+  "humanApprovals": []
+}
