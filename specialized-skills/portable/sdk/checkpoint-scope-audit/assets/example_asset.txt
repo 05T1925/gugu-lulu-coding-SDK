@@ -1,0 +1,17 @@
+{
+  "saved": {
+    "run": "r",
+    "input": "a",
+    "code": "c1",
+    "tool": "v1",
+    "item": "object-A"
+  },
+  "current": {
+    "run": "r",
+    "input": "b",
+    "code": "c1",
+    "tool": "v1",
+    "item": "object-A"
+  },
+  "cache_hit": true
+}

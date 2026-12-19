@@ -1,0 +1,14 @@
+{
+  "bound": [
+    "request1",
+    "args1",
+    "policy1"
+  ],
+  "current": [
+    "request1",
+    "args2",
+    "policy1"
+  ],
+  "decision": "approved",
+  "execution": "not_sent"
+}

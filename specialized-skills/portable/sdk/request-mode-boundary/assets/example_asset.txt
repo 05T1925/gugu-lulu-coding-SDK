@@ -1,0 +1,12 @@
+{
+  "mode": "managed",
+  "fields": [
+    "template",
+    "prompt"
+  ],
+  "revision": "r1",
+  "current": "r2",
+  "enabled": true,
+  "authorized": false,
+  "available": null
+}

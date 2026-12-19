@@ -1,0 +1,11 @@
+{
+  "revision": "v2",
+  "loaded_revision": "v2",
+  "claim": "B",
+  "writers": [
+    "A",
+    "B"
+  ],
+  "ready": true,
+  "receipt": "delivered"
+}
