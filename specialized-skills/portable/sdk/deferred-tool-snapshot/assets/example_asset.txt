@@ -1,0 +1,17 @@
+{
+  "snapshot": "catalog1",
+  "catalog_revision": "catalog2",
+  "catalog": {
+    "app.lookup": {
+      "version": "v2",
+      "authorized": true
+    }
+  },
+  "discovered": [
+    "app.lookup"
+  ],
+  "loaded": {
+    "app.lookup": "v1"
+  },
+  "choice": "app.lookup"
+}

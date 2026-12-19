@@ -1,0 +1,27 @@
+{
+  "rows": [
+    {
+      "id": "a",
+      "state": "ok",
+      "details": "长内容"
+    },
+    {
+      "id": "b",
+      "state": "failed",
+      "details": "另一些内容"
+    },
+    {
+      "id": "c",
+      "state": "ok"
+    }
+  ],
+  "fields": [
+    "state"
+  ],
+  "max_rows": 1,
+  "max_bytes": 500,
+  "total": null,
+  "next_cursor": "page2",
+  "raw_ref": "result-A",
+  "status": "partial"
+}

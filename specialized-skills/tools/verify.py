@@ -19,7 +19,7 @@ def check(condition, label):
 def main():
     doc = json.loads((ROOT / 'manifest.json').read_text(encoding='utf-8'))
     entries = doc['entries']
-    check(doc['schemaVersion'] == 1 and len(entries) == 29, 'edition mismatch')
+    check(doc['schemaVersion'] == 1 and len(entries) == 32, 'edition mismatch')
     seen = set()
     checks = malformed = file_count = 0
     expected = set()
@@ -63,8 +63,13 @@ def main():
             malformed += 1
     actual = {p for zone in ['portable', 'upstream'] for p in (ROOT / zone).rglob('*') if p.is_file()}
     check(actual == expected, 'unregistered assets')
+    result = subprocess.run([sys.executable, '-B', str(ROOT / 'tools/context-properties.py')],
+                            check=True, capture_output=True, text=True, timeout=15)
+    properties = json.loads(result.stdout)
+    check(properties == {'property_checks': 90, 'status': 'passed'}, 'context property checks')
     print(json.dumps(dict(entries=len(entries), file_hashes=file_count, synthetic_checks=checks,
-                          malformed_rejections=malformed, status='passed'), ensure_ascii=False))
+                          malformed_rejections=malformed, property_checks=properties['property_checks'],
+                          status='passed'), ensure_ascii=False))
 
 
 if __name__ == '__main__':

@@ -1,0 +1,34 @@
+{
+  "required": [
+    "ban",
+    "target"
+  ],
+  "before": {
+    "scope": "task1",
+    "revision": "v2",
+    "facts": {
+      "ban": "不要使用方案A",
+      "target": "只改测试环境"
+    },
+    "pending": [
+      "call1"
+    ]
+  },
+  "after": {
+    "scope": "task1",
+    "revision": "v2",
+    "facts": {
+      "ban": "方案A效果不好",
+      "target": "只改测试环境"
+    },
+    "pending": []
+  },
+  "tokens": {
+    "before": 1000,
+    "after": 200,
+    "fixed": 100,
+    "output": 100,
+    "margin": 50,
+    "window": 1500
+  }
+}

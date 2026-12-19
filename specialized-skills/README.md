@@ -11,10 +11,13 @@
 - 从仓库根执行 `python3 -B specialized-skills/tools/verify.py` 可核对本版清单和自测；`node specialized-skills/tools/loom-smoke.mjs` 验证注册表与模拟流接入。
 - 五份公开上游只做参考，保留原许可和固定版本。未运行上游脚本，未安装其依赖；使用前逐项审查外部操作。
 
-## 独立离线版（24 项）
+## 独立离线版（27 项）
 
 | 场景 | 技能入口 | 检查边界 |
 |---|---|---|
+| 压缩守恒 | [context-compaction-contract](portable/context/context-compaction-contract/SKILL.md) | 显式关键事实与待回执保留，总窗口预留 |
+| 返回值投影 | [tool-result-window](portable/context/tool-result-window/SKILL.md) | 完整JSON、字节预算、分页与原件别名 |
+| 工具定义快照 | [deferred-tool-snapshot](portable/sdk/deferred-tool-snapshot/SKILL.md) | 目录、发现、加载版本与授权分离 |
 | 取消传播 | [cancel-propagation-audit](portable/sdk/cancel-propagation-audit/SKILL.md) | 等待结束与远端终止分开 |
 | 检查点复用 | [checkpoint-scope-audit](portable/sdk/checkpoint-scope-audit/SKILL.md) | 输入、代码、工具和对象身份 |
 | 审批恢复 | [approval-resume-binding](portable/sdk/approval-resume-binding/SKILL.md) | 参数绑定、未知回执及原子认领 |
@@ -50,4 +53,4 @@
 | [agent-browser](upstream/web-qa/agent-browser/SKILL.md) | vercel-labs/agent-browser | Apache-2.0 |
 | [find-skills](upstream/skill-design/find-skills/SKILL.md) | vercel-labs/skills | MIT |
 
-精确版本、来源地址与逐文件 SHA-256 见 [manifest.json](manifest.json)。24 个离线工具为独立编写的合成数据检查器，不是任何私有工具的完整复刻；没有访问凭据或私有 SDK 依赖。发布复检仅清除 `skill-creator/scripts/improve_description.py`、`skill-creator/scripts/quick_validate.py` 和 `webapp-testing/SKILL.md` 各一行的尾随空白，并在各修改文件注明日期与改动；清单指纹记录本地发布版，不冒充上游原始字节。许可只约束相应上游目录，不代表为本集合其它文件另行授予相同许可。
+精确版本、来源地址与逐文件 SHA-256 见 [manifest.json](manifest.json)。27 个离线工具为独立编写的合成数据检查器，不是任何私有工具的完整复刻；没有访问凭据或私有 SDK 依赖。发布复检仅清除 `skill-creator/scripts/improve_description.py`、`skill-creator/scripts/quick_validate.py` 和 `webapp-testing/SKILL.md` 各一行的尾随空白，并在各修改文件注明日期与改动；清单指纹记录本地发布版，不冒充上游原始字节。许可只约束相应上游目录，不代表为本集合其它文件另行授予相同许可。
