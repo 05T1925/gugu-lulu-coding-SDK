@@ -1,0 +1,33 @@
+{
+  "judge": "v2",
+  "cases": [
+    [
+      "a",
+      true,
+      false,
+      "v2",
+      true
+    ],
+    [
+      "b",
+      false,
+      true,
+      "v2",
+      false
+    ],
+    [
+      "c",
+      true,
+      true,
+      "v1",
+      false
+    ],
+    [
+      "d",
+      null,
+      true,
+      "v2",
+      false
+    ]
+  ]
+}

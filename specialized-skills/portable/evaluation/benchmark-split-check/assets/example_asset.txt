@@ -1,0 +1,22 @@
+{
+  "cases": [
+    [
+      "a",
+      "retry",
+      "dev",
+      false
+    ],
+    [
+      "b",
+      "retry",
+      "holdout",
+      false
+    ],
+    [
+      "c",
+      "timeout",
+      "holdout",
+      true
+    ]
+  ]
+}

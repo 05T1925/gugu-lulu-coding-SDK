@@ -1,0 +1,38 @@
+{
+  "goals": [
+    "retry",
+    "cancel"
+  ],
+  "facts": [
+    [
+      "retry",
+      "code",
+      "A:12",
+      true
+    ],
+    [
+      "retry",
+      "test",
+      "T:3",
+      true
+    ],
+    [
+      "cancel",
+      "spec",
+      "S:6",
+      true
+    ],
+    [
+      "cancel",
+      "code",
+      "B:8",
+      false
+    ],
+    [
+      "other",
+      "code",
+      "C:2",
+      true
+    ]
+  ]
+}

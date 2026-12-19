@@ -1,0 +1,30 @@
+{
+  "target": "test",
+  "cases": [
+    [
+      "p1",
+      "test",
+      "test"
+    ],
+    [
+      "p2",
+      "test",
+      "ask"
+    ],
+    [
+      "n1",
+      "report",
+      "test"
+    ],
+    [
+      "n2",
+      "none",
+      "none"
+    ],
+    [
+      "m1",
+      "ask",
+      null
+    ]
+  ]
+}

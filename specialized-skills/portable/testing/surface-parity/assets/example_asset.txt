@@ -1,0 +1,34 @@
+{
+  "builds": {
+    "web": "w2",
+    "device": "d3"
+  },
+  "dataset": "f1",
+  "scenarios": [
+    "retry",
+    "empty"
+  ],
+  "rows": [
+    [
+      "retry",
+      "web",
+      "w2",
+      "f1",
+      true
+    ],
+    [
+      "retry",
+      "device",
+      "d1",
+      "f1",
+      true
+    ],
+    [
+      "empty",
+      "web",
+      "w2",
+      "f1",
+      false
+    ]
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "expected": [
+    "load:v2",
+    "select:new",
+    "render"
+  ],
+  "observed": [
+    "load:v2",
+    "select:old",
+    "render"
+  ],
+  "complete": true
+}

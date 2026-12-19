@@ -1,0 +1,10 @@
+{
+  "observed": "r2",
+  "selected_at": "r2",
+  "options": {
+    "inspect": "read",
+    "save": "write"
+  },
+  "choice": "save",
+  "receipt": "unknown"
+}

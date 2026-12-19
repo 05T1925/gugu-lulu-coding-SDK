@@ -1,0 +1,26 @@
+{
+  "minimum": 2,
+  "pairs": [
+    [
+      "a",
+      120,
+      90,
+      true,
+      true
+    ],
+    [
+      "b",
+      90,
+      75,
+      true,
+      true
+    ],
+    [
+      "c",
+      150,
+      60,
+      true,
+      false
+    ]
+  ]
+}

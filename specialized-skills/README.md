@@ -1,0 +1,47 @@
+# 专项技能库
+
+这是显式选用的参考与离线诊断集合，不属于 `wskill install` 默认包，不会自动安装到任何 Agent。和 `packages/` 中维护的通用方法分开，避免同名抢触发。
+
+## 使用
+
+- 按场景打开下面对应的 `SKILL.md`，一次只选当前问题需要的技能。
+- 每个独立版都有 `scripts/example.py`、`references/api_reference.md` 和合成夹具 `assets/example_asset.txt`，可单独复制目录。
+- 在技能根运行 `python3 -B scripts/example.py --test` 自检，去掉 `--test` 查看合成样例；使用 `-` 从标准输入读取按规范投影的数据。
+- 纯离线，Python 3.9+ 标准库；分析不代表执行，协议合法不代表任务正确，也不代表真实服务已验收。
+- 从仓库根执行 `python3 -B specialized-skills/tools/verify.py` 可核对本版清单和自测；`node specialized-skills/tools/loom-smoke.mjs` 验证注册表与模拟流接入。
+- 五份公开上游只做参考，保留原许可和固定版本。未运行上游脚本，未安装其依赖；使用前逐项审查外部操作。
+
+## 独立离线版（18 项）
+
+| 场景 | 技能入口 | 检查边界 |
+|---|---|---|
+| 记忆时效与冲突 | [memory-time-audit](portable/context/memory-time-audit/SKILL.md) | 生效时刻、当时可知、召回与使用分开 |
+| 检索停止条件 | [retrieval-stop-check](portable/context/retrieval-stop-check/SKILL.md) | 预算、无新增、服务不可用不同 |
+| 代码影响 | [impact-paths](portable/delivery/impact-paths/SKILL.md) | 仅在已提供的图上求路径，不解析源码 |
+| 任务交接 | [plan-handoff-check](portable/delivery/plan-handoff-check/SKILL.md) | 依赖环、验收归属与共享写入 |
+| 证据覆盖图 | [source-proof-map](portable/delivery/source-proof-map/SKILL.md) | 已读证据、未认领与未验证分别列出 |
+| 首个动作差异 | [agent-turn-diff](portable/diagnostics/agent-turn-diff/SKILL.md) | 首偏差不是自动根因判定 |
+| 并发耗时 | [trace-waterfall](portable/diagnostics/trace-waterfall/SKILL.md) | 区间并集、缺终态与空档 |
+| 语音首响 | [voice-first-audio](portable/diagnostics/voice-first-audio/SKILL.md) | 首字、音频包、播放与打断 |
+| 样本分组 | [benchmark-split-check](portable/evaluation/benchmark-split-check/SKILL.md) | 按已标注题族防跨集泄漏 |
+| 性能对照 | [latency-pair-guard](portable/evaluation/latency-pair-guard/SKILL.md) | 功能不通过不能靠变快抵消 |
+| 同题改版回归 | [paired-release-eval](portable/evaluation/paired-release-eval/SKILL.md) | 旧评分、缺测与关键退化 |
+| 技能误触漏触 | [skill-trigger-matrix](portable/evaluation/skill-trigger-matrix/SKILL.md) | 缺采集不等于正确拒绝 |
+| 有限动作选择 | [action-choice-check](portable/sdk/action-choice-check/SKILL.md) | 观察版本、授权、回执分离 |
+| 模型适配协议 | [provider-contract-probe](portable/sdk/provider-contract-probe/SKILL.md) | 只校验声明的最小事件子集 |
+| 流式回放 | [replay-cursor-audit](portable/sdk/replay-cursor-audit/SKILL.md) | 缺帧、重复和内容冲突 |
+| 调用结算 | [tool-receipt-ledger](portable/sdk/tool-receipt-ledger/SKILL.md) | 等待超时不代表远端终止 |
+| 单测修复证据 | [regression-evidence](portable/testing/regression-evidence/SKILL.md) | 环境失败不能冒充复现 |
+| 跨宿主验证 | [surface-parity](portable/testing/surface-parity/SKILL.md) | 构建、实际加载与数据版本 |
+
+## 公开上游（5 项）
+
+| 入口 | 公开来源 | 许可 |
+|---|---|---|
+| [skill-creator](upstream/skill-design/skill-creator/SKILL.md) | anthropics/skills | Apache-2.0 |
+| [mcp-builder](upstream/agent-tools/mcp-builder/SKILL.md) | anthropics/skills | Apache-2.0 |
+| [webapp-testing](upstream/web-qa/webapp-testing/SKILL.md) | anthropics/skills | Apache-2.0 |
+| [agent-browser](upstream/web-qa/agent-browser/SKILL.md) | vercel-labs/agent-browser | Apache-2.0 |
+| [find-skills](upstream/skill-design/find-skills/SKILL.md) | vercel-labs/skills | MIT |
+
+精确版本、来源地址与逐文件 SHA-256 见 [manifest.json](manifest.json)。18 个离线工具为独立编写的合成数据检查器，不是任何私有工具的完整复刻；没有访问凭据或私有 SDK 依赖。发布复检仅清除 `skill-creator/scripts/improve_description.py`、`skill-creator/scripts/quick_validate.py` 和 `webapp-testing/SKILL.md` 各一行的尾随空白，并在各修改文件注明日期与改动；清单指纹记录本地发布版，不冒充上游原始字节。许可只约束相应上游目录，不代表为本集合其它文件另行授予相同许可。

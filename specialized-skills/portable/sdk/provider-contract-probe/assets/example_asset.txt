@@ -1,0 +1,22 @@
+{
+  "required": [
+    "tools"
+  ],
+  "capabilities": {
+    "tools": true
+  },
+  "events": [
+    [
+      "text_delta",
+      "A"
+    ],
+    [
+      "tool_call",
+      "c1"
+    ],
+    [
+      "end",
+      "tool_calls"
+    ]
+  ]
+}

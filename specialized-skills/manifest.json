@@ -1,0 +1,394 @@
+{
+  "schemaVersion": 1,
+  "edition": "2026-12-19-r1",
+  "scope": "离线工具及公开上游参考；无安装、联网或发布自动化。",
+  "entries": [
+    {
+      "name": "memory-time-audit",
+      "title": "记忆时效与召回归因",
+      "group": "context",
+      "zone": "portable",
+      "entry": "portable/context/memory-time-audit/SKILL.md",
+      "files": {
+        "SKILL.md": "86323c6f2f8bd84e3fe163dcda985ecd736e9543bcd0c3088e45df04ad1a4be8",
+        "assets/example_asset.txt": "44f541cee1984f4988ac4a7d38ba0bb78460c79afbb7eb84e63698fd2ec958ee",
+        "references/api_reference.md": "6635352d00310b9ea4d4f3d63fbcf9780d3a4a717c7850a0c826c63ca59c51fd",
+        "scripts/example.py": "08636496f3f54e19e8eb1a31cafc8c4b59e1007a8afb754fcf806f704eedb8bd"
+      },
+      "version": "1.0.0",
+      "tests": 4,
+      "query": "明明检索到了新版偏好，回答为什么还在用旧版？"
+    },
+    {
+      "name": "retrieval-stop-check",
+      "title": "多轮检索何时停止",
+      "group": "context",
+      "zone": "portable",
+      "entry": "portable/context/retrieval-stop-check/SKILL.md",
+      "files": {
+        "SKILL.md": "2eac553175e1fa668462d9d390295ea91cb8820f47614a23f2d462ac4b9afa6b",
+        "assets/example_asset.txt": "b4d6caa57c54390fd4cee8365a0a0b384209cc28de059384dc955e2b2751a21c",
+        "references/api_reference.md": "bf1cae8b09088df685299831d3f14603e6a6813e443b9f0e8c789cc93b7b3bfe",
+        "scripts/example.py": "fa8f8631c79f285345ab59fb8c9067a0257468062449d032907be23cd0bb6df3"
+      },
+      "version": "1.0.0",
+      "tests": 4,
+      "query": "连续两轮只召回重复文档，应该继续还是换问题？"
+    },
+    {
+      "name": "impact-paths",
+      "title": "变更方法反查业务入口",
+      "group": "delivery",
+      "zone": "portable",
+      "entry": "portable/delivery/impact-paths/SKILL.md",
+      "files": {
+        "SKILL.md": "e0353e9e0a9a82b6f3b11e99bc1ccd12049469e6ee10fb5ef9454821f33a5014",
+        "assets/example_asset.txt": "41ab92286d0356c9fd4d071d9f7cb0e41d228ce1926747caff3bfc053fbf47f0",
+        "references/api_reference.md": "5c5bd13801066b76a630eaf670083a4cd0f39ac9b5e4664460cfe1822e3a100f",
+        "scripts/example.py": "ac262385c286620a25b523731b69280fe8e8f3ae8ddc4c4a37ba2d912b4bf67c"
+      },
+      "version": "1.0.0",
+      "tests": 3,
+      "query": "改了返回值处理，两个入口中哪一个要回归？"
+    },
+    {
+      "name": "plan-handoff-check",
+      "title": "计划交接与并行冲突",
+      "group": "delivery",
+      "zone": "portable",
+      "entry": "portable/delivery/plan-handoff-check/SKILL.md",
+      "files": {
+        "SKILL.md": "8189836a737925e15bdb32b337cece93a3f9fdffd385170b4e630489ec326bde",
+        "assets/example_asset.txt": "8efddddd44210610d7dbbe3b360290fd9b639a15e9df19610847f7ac48bf0a7a",
+        "references/api_reference.md": "646581577cf53bb73d005d85d0b81a6d410845bf0fba899a05700fb5454bee86",
+        "scripts/example.py": "1aab20df4f5ab4370356cdf25add9e168426cd7f6c1afc0324fcec06394a471e"
+      },
+      "version": "1.0.0",
+      "tests": 4,
+      "query": "哪些任务可以并行，哪些会写到同一文件？"
+    },
+    {
+      "name": "source-proof-map",
+      "title": "多仓变更的证据与覆盖图",
+      "group": "delivery",
+      "zone": "portable",
+      "entry": "portable/delivery/source-proof-map/SKILL.md",
+      "files": {
+        "SKILL.md": "cf8760c8c51f528b0e75d93b580ff3ddfd72bd7bd5e0622488eae9199ace5f90",
+        "assets/example_asset.txt": "72180ba2cc4963b079804e58e0f95f94cc83d07c1279d9a7563c5ca6ac5fd4d4",
+        "references/api_reference.md": "39758363a86eec62350121c23eae8742ed25ad654bba5252a1b5cee3b6c6d351",
+        "scripts/example.py": "b03520c5c6e3a9710285eb4770744e57da645ee9e88542a970f4508705a1c93d"
+      },
+      "version": "1.0.0",
+      "tests": 3,
+      "query": "两端改动里，哪些节点只有设计没有测试？"
+    },
+    {
+      "name": "agent-turn-diff",
+      "title": "定位首个行为偏差",
+      "group": "diagnostics",
+      "zone": "portable",
+      "entry": "portable/diagnostics/agent-turn-diff/SKILL.md",
+      "files": {
+        "SKILL.md": "33141799f3252b1bd15f3f2ccdf7065642a9dda9d245adf378d0672ef5c2dbfe",
+        "assets/example_asset.txt": "8b8a975bb8a2f8f23acbcd0aea69136ae61b875e0cb4c0d5b96762c62acf5dfc",
+        "references/api_reference.md": "87be90397995f1ee6dc3d5145f8b55f7396ca1697374884a35ac45fc36592367",
+        "scripts/example.py": "56896c9e331f4bf2d9ab04eb5bdb940f63e41c540b64f73384fd1837dbcf147f"
+      },
+      "version": "1.0.0",
+      "tests": 3,
+      "query": "为什么下一轮先用了旧文件？把这条轨迹同基准对齐。"
+    },
+    {
+      "name": "trace-waterfall",
+      "title": "并发耗时与未结束步骤",
+      "group": "diagnostics",
+      "zone": "portable",
+      "entry": "portable/diagnostics/trace-waterfall/SKILL.md",
+      "files": {
+        "SKILL.md": "0e651400b22ce3030a12571cfd661e4a4a95ac25536580c92d8e734c2ba19452",
+        "assets/example_asset.txt": "1761255b86660b9fe7dc85b197a64f841cc74d95038233f82cb4de3a6beda330",
+        "references/api_reference.md": "349aeda63d9b72363564c7e4955fa0001cf1d8fe1942fcb2b738f1e74f30b4d4",
+        "scripts/example.py": "8e19079669000bbf09516b0bca987cd41ee14816958bab22a55bcf215e20064c"
+      },
+      "version": "1.0.0",
+      "tests": 3,
+      "query": "两次工具调用各 80 毫秒，为何一轮才 110 毫秒？"
+    },
+    {
+      "name": "voice-first-audio",
+      "title": "语音首响分段与打断",
+      "group": "diagnostics",
+      "zone": "portable",
+      "entry": "portable/diagnostics/voice-first-audio/SKILL.md",
+      "files": {
+        "SKILL.md": "f847145e7ff1b6fa7ccd4c9dd21745c717b4f6c9a608d1a6dd7466e01a484eda",
+        "assets/example_asset.txt": "d5fbfc3a6eecd3fefac02ac08905ef4f28afbe7d7ea48b152d4e4a6107cfa223",
+        "references/api_reference.md": "956d125c5c7dd019679e71ee800625a4f775d18af4d1f6ee3978e549ee7d89a7",
+        "scripts/example.py": "68935dac9372d3cb9260048d002dfcf66c24274fe65989e85f8bd8f4b7f7b21a"
+      },
+      "version": "1.0.0",
+      "tests": 3,
+      "query": "首字响应达标了，为什么首声还慢？取消的请求算进了分母吗？"
+    },
+    {
+      "name": "benchmark-split-check",
+      "title": "回归样本分组与污染检查",
+      "group": "evaluation",
+      "zone": "portable",
+      "entry": "portable/evaluation/benchmark-split-check/SKILL.md",
+      "files": {
+        "SKILL.md": "1a7647b060172d1f33d770d2c8b012d82cac4771572898ab62d70af7ee7c1aac",
+        "assets/example_asset.txt": "3873bd7f5d5a378bcff6d00c4a4158dbcba48b8a66d1793bffb54623e7ed5fd4",
+        "references/api_reference.md": "ae2d94c99a576226a90e6468fcba28d9a056caf46589ce59fa77dc10a8ee060a",
+        "scripts/example.py": "3f88bf089f952372897f44a3454f2713a102949b280b8d4353a906527742daac"
+      },
+      "version": "1.0.0",
+      "tests": 3,
+      "query": "把历史修复变成对照评测，哪些题会让模型提前看到答案？"
+    },
+    {
+      "name": "latency-pair-guard",
+      "title": "性能对照与功能退化保护",
+      "group": "evaluation",
+      "zone": "portable",
+      "entry": "portable/evaluation/latency-pair-guard/SKILL.md",
+      "files": {
+        "SKILL.md": "64af10cce941bc093cf38be614f04c141a42023de7fa9aa2945c6137f8999491",
+        "assets/example_asset.txt": "f2b450bc2ca8223c32048ca2fb90357049deab9d1f03a6e2fa86263be7923181",
+        "references/api_reference.md": "e4a94c6685d00830a7a2972eca03ed83e6bc69dcf59adae9d539645af35ed962",
+        "scripts/example.py": "0b65e877cd92c9edef4347946a99fce4084f3ae6f20dee9f363f4b35587a9eec"
+      },
+      "version": "1.0.0",
+      "tests": 3,
+      "query": "候选快了 20%，是不是因为它漏渲染了结果？"
+    },
+    {
+      "name": "paired-release-eval",
+      "title": "同题回归与证据覆盖",
+      "group": "evaluation",
+      "zone": "portable",
+      "entry": "portable/evaluation/paired-release-eval/SKILL.md",
+      "files": {
+        "SKILL.md": "d3f55cca7908397bea83919e38ed02b7969583da4522c0cf475c9404d5b8796b",
+        "assets/example_asset.txt": "c0b92f6ad4059200aa684c15719730065cfc8c35aec43d8388a2422888460bc2",
+        "references/api_reference.md": "e42f69a3792f86bbbf125f56cf645b7b4f3a05bcbd98ab18158080113b66b3ba",
+        "scripts/example.py": "fcd01ad60b8963899ad5c2473768f4f9ebaf6f2a693ff34795bfd9a354bf6874"
+      },
+      "version": "1.0.0",
+      "tests": 3,
+      "query": "通过率涨了，哪些关键用例反而失败？"
+    },
+    {
+      "name": "skill-trigger-matrix",
+      "title": "技能误触与漏触对照",
+      "group": "evaluation",
+      "zone": "portable",
+      "entry": "portable/evaluation/skill-trigger-matrix/SKILL.md",
+      "files": {
+        "SKILL.md": "6bf7a007fad8341d3a93cc7610c7c14f211a14ba367109059f37a10867834bdc",
+        "assets/example_asset.txt": "5c1764bdd94f7bb794affe05cd1cab028c8a8ef3b4124b8910402dfd94661904",
+        "references/api_reference.md": "100cf99cf5bf3c3a8bd6b888a764e0726b7107b0c96a7da7b675987cce385da0",
+        "scripts/example.py": "38d006529868a14f51c9a4d5ffaaa1b3d1e104471e084593acdcd22a9b8d05cc"
+      },
+      "version": "1.0.0",
+      "tests": 3,
+      "query": "更改描述后，哪些写单测的请求错进了写测试报告？"
+    },
+    {
+      "name": "action-choice-check",
+      "title": "候选动作与回执判定",
+      "group": "sdk",
+      "zone": "portable",
+      "entry": "portable/sdk/action-choice-check/SKILL.md",
+      "files": {
+        "SKILL.md": "4dfcd4ba0c2260214bbee8530557acd870c172ec0a392a6153f79895783b0787",
+        "assets/example_asset.txt": "782f469e5cbdb52abc0187ab7c857c68b121f241264ec1a29d79f2c16c079a60",
+        "references/api_reference.md": "c27f36566bec31d8ad7424dcee2edc1b041397a66e01e7a5eb28695c41158410",
+        "scripts/example.py": "71a776557bd00b040a2eedafa49c9dcac227ab653b9689eb9d9f08399ef4fd5b"
+      },
+      "version": "1.0.0",
+      "tests": 4,
+      "query": "模型说已经完成，但是没有回执，下一步该做什么？"
+    },
+    {
+      "name": "provider-contract-probe",
+      "title": "模型适配器的事件契约",
+      "group": "sdk",
+      "zone": "portable",
+      "entry": "portable/sdk/provider-contract-probe/SKILL.md",
+      "files": {
+        "SKILL.md": "413356935e24b11247307ec1e14986ab3cfe1483c0a16b7dfe1188a288e45b63",
+        "assets/example_asset.txt": "9c9764cba4684bfa2be5967d7581fd200a7e0966a4a530cd95bd0371fa15758a",
+        "references/api_reference.md": "6157d099bc505d0bded6a51648e16a761d8ad22bd4b887c9bcae5dd472b95c50",
+        "scripts/example.py": "c5c9799dd55a1ac4a28392afdf85acc9fa170e34fcf8ce67fc66e79c11e27d76"
+      },
+      "version": "1.0.0",
+      "tests": 4,
+      "query": "模型返回文本正常，工具调用是否可能在适配器里丢失？"
+    },
+    {
+      "name": "replay-cursor-audit",
+      "title": "流式重连的缺帧与重帧",
+      "group": "sdk",
+      "zone": "portable",
+      "entry": "portable/sdk/replay-cursor-audit/SKILL.md",
+      "files": {
+        "SKILL.md": "285d3aa24ae347b695633a06b1580515ccc36aafa28ba3b38ff6a3aca90b169b",
+        "assets/example_asset.txt": "1daadc2f95e912bcbfca0b95674eeee773541be1a105d932dcf3785e27192033",
+        "references/api_reference.md": "64f6a81eb0da47c8f862c76dd72da2c5ee0f1d83264eae2f7c1d48d9aa5b0d37",
+        "scripts/example.py": "cb0e8ef2c239be3da3192f24b9e03399df0a0143b31032b73d3e5371e3d30b3b"
+      },
+      "version": "1.0.0",
+      "tests": 3,
+      "query": "断网重连后第三段展示了两遍，游标现在能推进到哪里？"
+    },
+    {
+      "name": "tool-receipt-ledger",
+      "title": "工具调用与结果配对",
+      "group": "sdk",
+      "zone": "portable",
+      "entry": "portable/sdk/tool-receipt-ledger/SKILL.md",
+      "files": {
+        "SKILL.md": "e370b876681638c4244fc5607c4177517929874c33ecfac372b3df0c328ad116",
+        "assets/example_asset.txt": "9edea62f4d74856b14528125b73d993f9a3ddaef8c97bf0aaea4c6a8eea770f5",
+        "references/api_reference.md": "96bc12a41a7a9b28d19753a7f573cc2d7b03f19a3ce7637cffe873168515384f",
+        "scripts/example.py": "3a47d1be323bd025812a30e6bd5b5336242cf58e9b4c245f1b417b4923d577f7"
+      },
+      "version": "1.0.0",
+      "tests": 4,
+      "query": "取消过一次又继续，哪些工具调用还不能写成成功？"
+    },
+    {
+      "name": "regression-evidence",
+      "title": "行为断言与单测证据",
+      "group": "testing",
+      "zone": "portable",
+      "entry": "portable/testing/regression-evidence/SKILL.md",
+      "files": {
+        "SKILL.md": "be873c44c69946c36cbc950de4437636fdd96f1facc56a971a99b05280a80885",
+        "assets/example_asset.txt": "a795e6b1da0ab519e0a8bb3666e95b37ffc4399cbfa3a8a5d3c42fcd7e56e71f",
+        "references/api_reference.md": "dc021b5fb561ca637be58a573038fe9c9144f35df747dfd10d8d9cafbeb78b82",
+        "scripts/example.py": "7ecb987b7779701def6447e72b0449a0188fd52913d439d2ab0f6d6ca01fbb96"
+      },
+      "version": "1.0.0",
+      "tests": 3,
+      "query": "新单测通过了，能否证明旧实现真的会错？"
+    },
+    {
+      "name": "surface-parity",
+      "title": "预览、真机与产物一致性",
+      "group": "testing",
+      "zone": "portable",
+      "entry": "portable/testing/surface-parity/SKILL.md",
+      "files": {
+        "SKILL.md": "94e0f30b6c54e6b552e7b360059181727446d44fb3a6127887938dc2e5860d85",
+        "assets/example_asset.txt": "ae387cda5cb63a19fed0ea04e971517354d5a6fc20063c55af30f2db09812c6e",
+        "references/api_reference.md": "ce570c1fd7e2969ea46e25a50f28c0d8d5d5817e0f6b14560c0bec489d281e0b",
+        "scripts/example.py": "53a77b3cae52a49e006a8645d7e916af17f14a42df2c124d60ebb51a3533d699"
+      },
+      "version": "1.0.0",
+      "tests": 3,
+      "query": "Web 看起来正常，哪些端还没测到最新构建？"
+    },
+    {
+      "name": "mcp-builder",
+      "title": "MCP 工具与评测设计",
+      "group": "agent-tools",
+      "zone": "upstream",
+      "entry": "upstream/agent-tools/mcp-builder/SKILL.md",
+      "files": {
+        "LICENSE.txt": "bc6b3af2f331cbc7fb0da1344efb2cbe5877a31498b4d70dbc7000f3405a1362",
+        "SKILL.md": "b483b56d6673134497e45489c317f26ae0f1429c194db0297e43073e17e6748c",
+        "reference/evaluation.md": "8c99479f8a2d22a636c38e274537aac3610879e26f34e0709825077c4576f427",
+        "reference/mcp_best_practices.md": "80fb4369a349447cf18ecdd7494fe7938b6065377e9f08c077cec411093a3007",
+        "reference/node_mcp_server.md": "ee3c95d812e450f6168b734390d0c9ef6f8ebeef041d73a122c972dfbd4d476a",
+        "reference/node_mcp_server_v2.md": "49b2fe48f33910b743ae3a56353fffa5d5f252f531053f24f2da4e5914c0d3aa",
+        "reference/python_mcp_server.md": "2da52f77e675191014ca2e146a4b95aa04d0ca7dd7e2b100322df15ade685e80",
+        "scripts/connections.py": "9403668a2041568772082a8b334122c1f88daf0541fb393af4522d0094a47a6e",
+        "scripts/evaluation.py": "49ed1d17cdce5da101b210197740713f49b935c29d4f339542a14b132658e6f7",
+        "scripts/example_evaluation.xml": "9272b348ddcc4b06ba562367ccd0770e018158c0068ac5116d5e34aaeff8777a",
+        "scripts/requirements.txt": "d5d7558b2368ecea9dfeed7d1fbc71ee9e0750bebd1282faa527d528a344c3c7"
+      },
+      "version": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/anthropics/skills/tree/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/mcp-builder"
+    },
+    {
+      "name": "find-skills",
+      "title": "公开技能检索",
+      "group": "skill-design",
+      "zone": "upstream",
+      "entry": "upstream/skill-design/find-skills/SKILL.md",
+      "files": {
+        "LICENSE": "661142e53c313d2bb5e1b055f5c0a39001450ff1b5e27b89dc4bc7de9a6352ca",
+        "SKILL.md": "602c4d6e1598330ed4bb24324d9b3cbadc022bbf4accdb24bd3f6cfcc5d59bf0"
+      },
+      "version": "97dc068369c333513f644050f39315cb745d73d4",
+      "license": "MIT",
+      "source": "https://github.com/vercel-labs/skills/tree/97dc068369c333513f644050f39315cb745d73d4/skills/find-skills"
+    },
+    {
+      "name": "skill-creator",
+      "title": "技能编写与评测",
+      "group": "skill-design",
+      "zone": "upstream",
+      "entry": "upstream/skill-design/skill-creator/SKILL.md",
+      "files": {
+        "LICENSE.txt": "bc6b3af2f331cbc7fb0da1344efb2cbe5877a31498b4d70dbc7000f3405a1362",
+        "SKILL.md": "dcd4803e61e913e6fc27294184cd3a71f09f5e924ff20c8a9a20173e7b3c2bcf",
+        "agents/analyzer.md": "bf68f4cac5a56c673a928c2e6d619586c5b93ea364026ab37547772cb45a663a",
+        "agents/comparator.md": "fe1fc9787c495d864c5d6eada47396478572325fde1b33a96d78bf4b849b7a3e",
+        "agents/grader.md": "57134da0c1a4eea33fbd74a1c9c44aa814f07d6bc64de303edb586f941e5d21a",
+        "assets/eval_review.html": "ce477dcc74dc1c0d1d3352646a79167b5a63634e936b1019160025065974e452",
+        "eval-viewer/generate_review.py": "fc9d1b9243fe5ab6012ebd579bd76d0035de1b79fd3b969de114defab26478fb",
+        "eval-viewer/viewer.html": "a53213426ee1100441d701a3a0d49cda7a842f992d2c36463f4d3cc0258575fa",
+        "references/schemas.md": "8e8876180a8989b406a4d3edddf875b04cdfd5805cc8616686d552b11ce4455f",
+        "scripts/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "scripts/aggregate_benchmark.py": "123ef128ea5ccc01a4b1ac212ef5567f21e9c13d3d240609780beeb3200c49aa",
+        "scripts/generate_report.py": "13df7118a3c50c83c4c3250a606d5f2b20b25a3d44cbc392b3d669ec75281453",
+        "scripts/improve_description.py": "1ad5e3beb8347c1c4c957d19c4a083fb86549b2a8c120a8950437649bcb0e099",
+        "scripts/package_skill.py": "1a33059b0db1ef73375d46d513e5ea81369d2e8838c970597b0d52ddef8d1c0f",
+        "scripts/quick_validate.py": "05ea053132c1b800227d6c95f44686a8ff33254ba2a5fb4109b8c1b9a5a4bc1a",
+        "scripts/run_eval.py": "43e3b8f80dbf69c343967ba77e268fae991d9fa3ed68b32a0ff02532cd48657f",
+        "scripts/run_loop.py": "7bd6f674203168520517eec94c55f493c0d154339b061b4d7c0f0dad187d0f21",
+        "scripts/utils.py": "3af8ae62c40c73ab712207436a0d9a981e845f25c5a7040229eb189cc8e45bb1"
+      },
+      "version": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/anthropics/skills/tree/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/skill-creator"
+    },
+    {
+      "name": "agent-browser",
+      "title": "浏览器任务操作指引",
+      "group": "web-qa",
+      "zone": "upstream",
+      "entry": "upstream/web-qa/agent-browser/SKILL.md",
+      "files": {
+        "LICENSE": "014bb31e83d5c2e76aea1cc6e82217346ab41362f32cb355ad0f5c10aa0aeaff",
+        "SKILL.md": "7d46deeb0101e84f8d70fd2e5cd18e3b6017edfb973607ff23e95e22c92ce73e"
+      },
+      "version": "bc164e7293773c52daa7444d79984543099a5c2f",
+      "license": "Apache-2.0",
+      "source": "https://github.com/vercel-labs/agent-browser/tree/bc164e7293773c52daa7444d79984543099a5c2f/skills/agent-browser"
+    },
+    {
+      "name": "webapp-testing",
+      "title": "Web 交互回归",
+      "group": "web-qa",
+      "zone": "upstream",
+      "entry": "upstream/web-qa/webapp-testing/SKILL.md",
+      "files": {
+        "LICENSE.txt": "bc6b3af2f331cbc7fb0da1344efb2cbe5877a31498b4d70dbc7000f3405a1362",
+        "SKILL.md": "7a66d384a8686ba49510a1f42c96fcdc76ca8edbd7e728118f7c08951627150f",
+        "examples/console_logging.py": "ea46877289acb82da7e7ce59d0bc37c8977cd57e2a006d0c88d7a1c625bf95da",
+        "examples/element_discovery.py": "d63c89604a22f8845d724e95dda45db49b1bf57c25ce0a83afbb7b8da3d402f0",
+        "examples/static_html_automation.py": "9d533aafb875ee3ab8b8ebf8f5b9003ac8d999da3d09b285cce252e623140064",
+        "scripts/with_server.py": "b0dcf4918935b795f4eda9821579b9902119235ff4447f687a30286e7d0925fd"
+      },
+      "version": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/anthropics/skills/tree/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/webapp-testing"
+    }
+  ]
+}

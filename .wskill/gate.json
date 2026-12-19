@@ -2,6 +2,12 @@
   "version": 1,
   "checks": [
     {
+      "name": "专项技能离线校验",
+      "kind": "unit",
+      "command": "python3 -B specialized-skills/tools/verify.py && node specialized-skills/tools/loom-smoke.mjs",
+      "paths": ["specialized-skills/**", "runtime/src/core/skills.mjs", "runtime/src/core/provider.mjs", "runtime/src/core/events.mjs"]
+    },
+    {
       "name": "SDK 单测（当前 Python）",
       "kind": "unit",
       "command": "python3 -m unittest discover -s tests -t . -q",

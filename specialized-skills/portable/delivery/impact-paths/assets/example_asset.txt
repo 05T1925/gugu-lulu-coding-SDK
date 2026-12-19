@@ -1,0 +1,23 @@
+{
+  "entry": [
+    "home",
+    "job"
+  ],
+  "edges": [
+    [
+      "home",
+      "service"
+    ],
+    [
+      "service",
+      "decode"
+    ],
+    [
+      "decode",
+      "service"
+    ]
+  ],
+  "changed": [
+    "decode"
+  ]
+}
