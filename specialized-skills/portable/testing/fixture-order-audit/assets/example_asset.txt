@@ -1,0 +1,43 @@
+{
+  "condition": "env1",
+  "baseline": [
+    [
+      "A",
+      "ok"
+    ],
+    [
+      "B",
+      "ok"
+    ]
+  ],
+  "runs": [
+    {
+      "id": "ab",
+      "condition": "env1",
+      "sequence": [
+        [
+          "A",
+          "ok"
+        ],
+        [
+          "B",
+          "failed"
+        ]
+      ]
+    },
+    {
+      "id": "ba",
+      "condition": "env1",
+      "sequence": [
+        [
+          "B",
+          "ok"
+        ],
+        [
+          "A",
+          "ok"
+        ]
+      ]
+    }
+  ]
+}

@@ -19,7 +19,7 @@ def check(condition, label):
 def main():
     doc = json.loads((ROOT / 'manifest.json').read_text(encoding='utf-8'))
     entries = doc['entries']
-    check(doc['schemaVersion'] == 1 and len(entries) == 35, 'edition mismatch')
+    check(doc['schemaVersion'] == 1 and len(entries) == 36, 'edition mismatch')
     seen = set()
     checks = malformed = file_count = 0
     expected = set()
@@ -71,8 +71,16 @@ def main():
                             check=True, capture_output=True, text=True, timeout=15)
     structured = json.loads(result.stdout)
     check(structured == {'property_checks': 75, 'status': 'passed'}, 'structured property checks')
+    result = subprocess.run([sys.executable, '-B', str(ROOT / 'tools/isolation-properties.py')],
+                            check=True, capture_output=True, text=True, timeout=15)
+    isolation = json.loads(result.stdout)
+    check(isolation == {'property_checks': 48, 'status': 'passed'}, 'isolation property checks')
+    node = subprocess.run(['node', '--test', str(ROOT / 'portable/testing/fixture-order-audit/scripts/isolation-lab.test.mjs')],
+                          check=True, capture_output=True, text=True, timeout=15)
+    check(re.search(r'# tests 7\b', node.stdout) and re.search(r'# fail 0\b', node.stdout), 'isolation Node lab')
     print(json.dumps(dict(entries=len(entries), file_hashes=file_count, synthetic_checks=checks,
-                          malformed_rejections=malformed, property_checks=properties['property_checks'] + structured['property_checks'],
+                          malformed_rejections=malformed, node_isolation_tests=7,
+                          property_checks=properties['property_checks'] + structured['property_checks'] + isolation['property_checks'],
                           status='passed'), ensure_ascii=False))
 
 
