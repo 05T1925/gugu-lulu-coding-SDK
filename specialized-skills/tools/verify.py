@@ -19,7 +19,7 @@ def check(condition, label):
 def main():
     doc = json.loads((ROOT / 'manifest.json').read_text(encoding='utf-8'))
     entries = doc['entries']
-    check(doc['schemaVersion'] == 1 and len(entries) == 32, 'edition mismatch')
+    check(doc['schemaVersion'] == 1 and len(entries) == 35, 'edition mismatch')
     seen = set()
     checks = malformed = file_count = 0
     expected = set()
@@ -67,8 +67,12 @@ def main():
                             check=True, capture_output=True, text=True, timeout=15)
     properties = json.loads(result.stdout)
     check(properties == {'property_checks': 90, 'status': 'passed'}, 'context property checks')
+    result = subprocess.run([sys.executable, '-B', str(ROOT / 'tools/structured-properties.py')],
+                            check=True, capture_output=True, text=True, timeout=15)
+    structured = json.loads(result.stdout)
+    check(structured == {'property_checks': 75, 'status': 'passed'}, 'structured property checks')
     print(json.dumps(dict(entries=len(entries), file_hashes=file_count, synthetic_checks=checks,
-                          malformed_rejections=malformed, property_checks=properties['property_checks'],
+                          malformed_rejections=malformed, property_checks=properties['property_checks'] + structured['property_checks'],
                           status='passed'), ensure_ascii=False))
 
 

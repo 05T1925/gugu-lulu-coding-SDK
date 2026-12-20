@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "scope": "Eight adapted semantic examples, not a full draft conformance suite.",
+  "cases": [
+    {"id":"unicode-min","schema":{"type":"string","minLength":2},"value":"\ud83e\uddea","expected":false},
+    {"id":"unicode-max","schema":{"type":"string","maxLength":1},"value":"\ud83e\uddea","expected":true},
+    {"id":"ascii-min","schema":{"type":"string","minLength":2},"value":"ab","expected":true},
+    {"id":"object-key-order","schema":{"type":"array","uniqueItems":true},"value":[{"a":1,"b":2},{"b":2,"a":1}],"expected":false},
+    {"id":"object-same-order","schema":{"type":"array","uniqueItems":true},"value":[{"a":1},{"a":1}],"expected":false},
+    {"id":"boolean-number-one","schema":{"type":"array","uniqueItems":true},"value":[true,1],"expected":true},
+    {"id":"boolean-number-zero","schema":{"type":"array","uniqueItems":true},"value":[false,0],"expected":true},
+    {"id":"array-order","schema":{"type":"array","uniqueItems":true},"value":[[1,2],[2,1]],"expected":true}
+  ]
+}

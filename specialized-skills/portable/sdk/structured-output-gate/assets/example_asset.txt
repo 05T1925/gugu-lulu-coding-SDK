@@ -1,0 +1,13 @@
+{
+  "terminal": "truncated",
+  "contract_supported": true,
+  "parse_valid": true,
+  "schema_valid": true,
+  "business_valid": true,
+  "requests_used": 1,
+  "request_cap": 2,
+  "repairs_used": 0,
+  "repair_cap": 1,
+  "remaining_cost": 20,
+  "next_estimate": 10
+}

@@ -1,0 +1,27 @@
+Adapted semantic examples in assets/conformance-corpus.json follow the JSON Schema specification and the JSON-Schema-Test-Suite cases below. Examples were reduced to eight selected cases, renamed, and use synthetic values. This is not a full upstream copy or a claim of full conformance.
+
+Upstream: https://github.com/json-schema-org/JSON-Schema-Test-Suite
+Revision: b529d5fbf5e200f4723c3a7f895ca1e8aeb07572
+Read paths: validation/tests/minLength.json and validation/tests/uniqueItems.json
+Adaptation date: 2026-12-20
+Upstream license follows; it applies to the adapted examples, not an automatic relicensing of every other file.
+
+Copyright (c) 2012 Julian Berman
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
