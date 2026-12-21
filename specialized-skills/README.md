@@ -11,10 +11,11 @@
 - 从仓库根执行 `python3 -B specialized-skills/tools/verify.py` 可核对本版清单和自测；`node specialized-skills/tools/loom-smoke.mjs` 验证注册表与模拟流接入。
 - 五份公开上游只做参考，保留原许可和固定版本。未运行上游脚本，未安装其依赖；使用前逐项审查外部操作。
 
-## 独立离线版（32 项）
+## 独立离线版（33 项）
 
 | 场景 | 技能入口 | 检查边界 |
 |---|---|---|
+| 续跑清单 | [run-manifest-guard](portable/runtime/run-manifest-guard/SKILL.md) | 对照检查点、依赖声明和当前授权版本 |
 | 追踪对账 | [trace-completeness-audit](portable/observability/trace-completeness-audit/SKILL.md) | 区分遥测缺失与业务失败 |
 | 夹具隔离 | [fixture-order-audit](portable/testing/fixture-order-audit/SKILL.md) | 独跑与不同排列对照，漂移不自动等于根因；附Node 22+隔离实验 |
 | JSON保真 | [json-parse-fidelity](portable/sdk/json-parse-fidelity/SKILL.md) | 严格解析、重复键与语义变化路径 |
@@ -58,4 +59,4 @@
 | [agent-browser](upstream/web-qa/agent-browser/SKILL.md) | vercel-labs/agent-browser | Apache-2.0 |
 | [find-skills](upstream/skill-design/find-skills/SKILL.md) | vercel-labs/skills | MIT |
 
-精确版本、来源地址与逐文件 SHA-256 见 [manifest.json](manifest.json)。32 个离线工具为独立编写的合成数据检查器，不是任何私有工具的完整复刻；没有访问凭据或私有 SDK 依赖。发布复检仅清除 `skill-creator/scripts/improve_description.py`、`skill-creator/scripts/quick_validate.py` 和 `webapp-testing/SKILL.md` 各一行的尾随空白，并在各修改文件注明日期与改动；清单指纹记录本地发布版，不冒充上游原始字节。许可只约束相应上游目录，不代表为本集合其它文件另行授予相同许可。
+精确版本、来源地址与逐文件 SHA-256 见 [manifest.json](manifest.json)。33 个离线工具为独立编写的合成数据检查器，不是任何私有工具的完整复刻；没有访问凭据或私有 SDK 依赖。发布复检仅清除 `skill-creator/scripts/improve_description.py`、`skill-creator/scripts/quick_validate.py` 和 `webapp-testing/SKILL.md` 各一行的尾随空白，并在各修改文件注明日期与改动；清单指纹记录本地发布版，不冒充上游原始字节。许可只约束相应上游目录，不代表为本集合其它文件另行授予相同许可。

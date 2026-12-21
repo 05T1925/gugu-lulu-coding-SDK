@@ -1,0 +1,12 @@
+{
+  "checkpoint": {"manifest_id": "run-a", "manifest_digest": "sha256:m1", "schema_version": "2"},
+  "manifest": {"manifest_id": "run-a", "manifest_digest": "sha256:m1", "schema_version": "2", "policy_epoch": "p1", "artifacts": [
+    {"source": "catalog-a", "artifact_id": "skill-x", "version": "1.0", "digest": "sha256:a1"},
+    {"source": "catalog-a", "artifact_id": "tool-y", "version": "4.0", "digest": "sha256:b1"}
+  ]},
+  "retained": [
+    {"source": "catalog-a", "artifact_id": "skill-x", "version": "1.0", "digest": "sha256:a1", "available": true},
+    {"source": "catalog-a", "artifact_id": "tool-y", "version": "4.0", "digest": "sha256:b1", "available": true}
+  ],
+  "current": {"schema_versions": ["2"], "policy_epoch": "p2", "authorization_epoch": "p2", "authorized": true}
+}
