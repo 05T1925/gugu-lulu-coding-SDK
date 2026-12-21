@@ -34,7 +34,7 @@ wskill（Python）                        loom（Node，runtime/）
 | 目录 | 内容 |
 |---|---|
 | `packages/` | 8 个包，每个包是一组 Skill、Rule、Doc，可以按需安装 |
-| [`specialized-skills/`](specialized-skills/README.md) | 显式选用的专项库：31 个独立离线检查技能、5 份固定版本公开参考；不进入默认安装 |
+| [`specialized-skills/`](specialized-skills/README.md) | 显式选用的专项库：32 个独立离线检查技能、5 份固定版本公开参考；不进入默认安装 |
 | `wskill/` | 过程层 SDK 和 `wskill` 命令，零依赖，Python 3.9+ |
 | `runtime/` | 运行时层 SDK `loom`，零依赖，Node ≥18 ESM，91 个用例 |
 | `spec/` | 标签词表 `tags.json`、工作流阶段 `workflows.json` |

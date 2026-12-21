@@ -19,7 +19,7 @@ def check(condition, label):
 def main():
     doc = json.loads((ROOT / 'manifest.json').read_text(encoding='utf-8'))
     entries = doc['entries']
-    check(doc['schemaVersion'] == 1 and len(entries) == 36, 'edition mismatch')
+    check(doc['schemaVersion'] == 1 and len(entries) == 37, 'edition mismatch')
     seen = set()
     checks = malformed = file_count = 0
     expected = set()

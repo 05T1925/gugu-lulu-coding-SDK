@@ -1,0 +1,13 @@
+{
+  "expected": [
+    {"event_id": "evt-a", "operation": "agent.run", "sampling": "kept"},
+    {"event_id": "evt-b", "operation": "tool.call", "sampling": "dropped"},
+    {"event_id": "evt-c", "operation": "verify", "sampling": "unknown"},
+    {"event_id": "evt-d", "operation": "persist.result", "sampling": "kept"}
+  ],
+  "spans": [
+    {"trace_id": "trace-1", "span_id": "span-root", "parent_span_id": null, "operation": "agent.run", "status": "UNSET", "event_ids": ["evt-a"], "links": []},
+    {"trace_id": "trace-1", "span_id": "span-verify", "parent_span_id": "span-absent", "operation": "verify", "status": "ERROR", "event_ids": ["evt-c"], "links": [{"trace_id": "trace-previous", "span_id": "span-approval"}]},
+    {"trace_id": "trace-1", "span_id": "span-extra", "parent_span_id": "span-root", "operation": "unplanned.step", "status": "OK", "event_ids": ["evt-z"], "links": []}
+  ]
+}
